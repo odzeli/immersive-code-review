@@ -20,7 +20,8 @@
         "runtime": {
           "lib/net6.0/Humanizer.dll": {
             "assemblyVersion": "2.14.0.0",
-            "fileVersion": "2.14.1.48190"
+            "fileVersion": "2.14.1.48190",
+            "localPath": "Humanizer.dll"
           }
         }
       },
@@ -31,7 +32,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Build.Framework.dll": {
             "assemblyVersion": "15.1.0.0",
-            "fileVersion": "18.7.1.23011"
+            "fileVersion": "18.7.1.23011",
+            "localPath": "Microsoft.Build.Framework.dll"
           }
         }
       },
@@ -39,7 +41,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.CodeAnalysis.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.dll"
           }
         }
       },
@@ -50,7 +53,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.CodeAnalysis.CSharp.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.CSharp.dll"
           }
         }
       },
@@ -65,7 +69,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.CodeAnalysis.CSharp.Workspaces.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.CSharp.Workspaces.dll"
           }
         }
       },
@@ -78,7 +83,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.CodeAnalysis.Workspaces.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.Workspaces.dll"
           }
         }
       },
@@ -98,15 +104,18 @@
         "runtime": {
           "lib/net10.0/Microsoft.CodeAnalysis.ExternalAccess.RazorCompiler.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.ExternalAccess.RazorCompiler.dll"
           },
           "lib/net10.0/Microsoft.CodeAnalysis.Workspaces.MSBuild.Contracts.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.Workspaces.MSBuild.Contracts.dll"
           },
           "lib/net10.0/Microsoft.CodeAnalysis.Workspaces.MSBuild.dll": {
             "assemblyVersion": "5.12.0.0",
-            "fileVersion": "5.1200.26.50202"
+            "fileVersion": "5.1200.26.50202",
+            "localPath": "Microsoft.CodeAnalysis.Workspaces.MSBuild.dll"
           }
         }
       },
@@ -117,7 +126,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.DependencyInjection.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "Microsoft.Extensions.DependencyInjection.dll"
           }
         }
       },
@@ -125,7 +135,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "Microsoft.Extensions.DependencyInjection.Abstractions.dll"
           }
         }
       },
@@ -138,7 +149,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "Microsoft.Extensions.Logging.dll"
           }
         }
       },
@@ -149,7 +161,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "Microsoft.Extensions.Logging.Abstractions.dll"
           }
         }
       },
@@ -161,7 +174,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Options.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "Microsoft.Extensions.Options.dll"
           }
         }
       },
@@ -169,7 +183,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Primitives.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "Microsoft.Extensions.Primitives.dll"
           }
         }
       },
@@ -177,7 +192,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.NET.StringTools.dll": {
             "assemblyVersion": "1.0.0.0",
-            "fileVersion": "18.7.1.23011"
+            "fileVersion": "18.7.1.23011",
+            "localPath": "Microsoft.NET.StringTools.dll"
           }
         }
       },
@@ -185,7 +201,8 @@
         "runtime": {
           "lib/net8.0/Microsoft.VisualStudio.SolutionPersistence.dll": {
             "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.52.6595"
+            "fileVersion": "1.0.52.6595",
+            "localPath": "Microsoft.VisualStudio.SolutionPersistence.dll"
           }
         }
       },
@@ -202,7 +219,8 @@
         "runtime": {
           "lib/net10.0/System.Composition.AttributedModel.dll": {
             "assemblyVersion": "10.0.0.10",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "System.Composition.AttributedModel.dll"
           }
         }
       },
@@ -213,7 +231,8 @@
         "runtime": {
           "lib/net10.0/System.Composition.Convention.dll": {
             "assemblyVersion": "10.0.0.10",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "System.Composition.Convention.dll"
           }
         }
       },
@@ -224,7 +243,8 @@
         "runtime": {
           "lib/net10.0/System.Composition.Hosting.dll": {
             "assemblyVersion": "10.0.0.10",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "System.Composition.Hosting.dll"
           }
         }
       },
@@ -232,7 +252,8 @@
         "runtime": {
           "lib/net10.0/System.Composition.Runtime.dll": {
             "assemblyVersion": "10.0.0.10",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "System.Composition.Runtime.dll"
           }
         }
       },
@@ -245,7 +266,8 @@
         "runtime": {
           "lib/net10.0/System.Composition.TypedParts.dll": {
             "assemblyVersion": "10.0.0.10",
-            "fileVersion": "10.0.1026.32716"
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "System.Composition.TypedParts.dll"
           }
         }
       }
