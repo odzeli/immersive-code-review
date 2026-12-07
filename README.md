@@ -205,7 +205,7 @@ src/ClusterChanges/
   Cli/          orchestration, path filter (generated code, tests)
   Output/       JSON model
 src/ts-analyzer/  TypeScript Compiler API (typescript 6.x; 7.x has no JS API), bundled by esbuild into one file
-plugin/           the Copilot plugin; tool/ holds the published utility
+plugin/           the Copilot plugin; tool/ holds the published utility (cluster-changes/ and ts-analyzer/)
 docs/how-it-works.md  how it all works, in plain words
 tests/ClusterChanges.Tests/  unit tests of the core and end-to-end tests on temporary git repositories
 ```

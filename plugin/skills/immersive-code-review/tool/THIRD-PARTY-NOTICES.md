@@ -6,13 +6,13 @@ Each is used under its own license; their copyright notices are kept here.
 | Component | Files in `tool/` | License | Source |
 | --- | --- | --- | --- |
 | TypeScript 6.0.3 | bundled into `ts-analyzer/ts-analyzer.js` | Apache-2.0 | https://github.com/microsoft/TypeScript |
-| Roslyn (Microsoft.CodeAnalysis.*) | `Microsoft.CodeAnalysis*.dll`, `BuildHost-*/` | MIT | https://github.com/dotnet/roslyn |
-| MSBuild (Microsoft.Build.Framework, Microsoft.NET.StringTools) | `Microsoft.Build.Framework.dll`, `Microsoft.NET.StringTools.dll` | MIT | https://github.com/dotnet/msbuild |
-| MSBuild Locator | `BuildHost-*/Microsoft.Build.Locator.dll` | MIT | https://github.com/microsoft/MSBuildLocator |
-| Microsoft.Extensions.* | `Microsoft.Extensions.*.dll` | MIT | https://github.com/dotnet/runtime |
-| System.Composition.* and other .NET runtime packages | `System.*.dll`, `Microsoft.Bcl.*.dll`, `Microsoft.IO.Redist.dll` | MIT | https://github.com/dotnet/runtime |
-| Microsoft.VisualStudio.SolutionPersistence | `Microsoft.VisualStudio.SolutionPersistence.dll` | MIT | https://github.com/microsoft/vs-solutionpersistence |
-| Humanizer | `Humanizer.dll` | MIT | https://github.com/Humanizr/Humanizer |
+| Roslyn (Microsoft.CodeAnalysis.*) | `cluster-changes/Microsoft.CodeAnalysis*.dll`, `cluster-changes/BuildHost-*/` | MIT | https://github.com/dotnet/roslyn |
+| MSBuild (Microsoft.Build.Framework, Microsoft.NET.StringTools) | `cluster-changes/Microsoft.Build.Framework.dll`, `cluster-changes/Microsoft.NET.StringTools.dll` | MIT | https://github.com/dotnet/msbuild |
+| MSBuild Locator | `cluster-changes/BuildHost-*/Microsoft.Build.Locator.dll` | MIT | https://github.com/microsoft/MSBuildLocator |
+| Microsoft.Extensions.* | `cluster-changes/Microsoft.Extensions.*.dll` | MIT | https://github.com/dotnet/runtime |
+| System.Composition.* and other .NET runtime packages | `cluster-changes/System.*.dll`, `cluster-changes/BuildHost-net472/` (`System.*.dll`, `Microsoft.Bcl.*.dll`, `Microsoft.IO.Redist.dll`) | MIT | https://github.com/dotnet/runtime |
+| Microsoft.VisualStudio.SolutionPersistence | `cluster-changes/Microsoft.VisualStudio.SolutionPersistence.dll` | MIT | https://github.com/microsoft/vs-solutionpersistence |
+| Humanizer | `cluster-changes/Humanizer.dll` | MIT | https://github.com/Humanizr/Humanizer |
 
 ## TypeScript
 

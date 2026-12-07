@@ -7,7 +7,7 @@ description: Step-by-step PR review driven by the cluster-changes utility, one s
 
 Decompose a PR into review steps with **cluster-changes** (deterministic def-use clustering), then reveal the steps **one per turn**. The user sets the pace: after each step, stop and wait for continuation. Answer in language user asks.
 
-The utility ships with this skill in `tool/` under the skill's base directory: `tool/ClusterChanges.dll`, its options and JSON format in `tool/README.md`, the algorithm in plain words in `tool/docs/how-it-works.md`.
+The utility ships with this skill in `tool/` under the skill's base directory: the binaries in `tool/cluster-changes/` (entry point `tool/cluster-changes/ClusterChanges.dll`), the TypeScript analyzer in `tool/ts-analyzer/`, its options and JSON format in `tool/README.md`, the algorithm in plain words in `tool/docs/how-it-works.md`.
 
 ## 1. Resolve the PR
 
@@ -32,14 +32,14 @@ Take `base` (target) and `head` (source) commits from the PR host:
 ## 2. Run the utility
 
 ```shell
-dotnet "<skill base dir>/tool/ClusterChanges.dll" --repo <clone> --base <base> --head <head> --exclude-tests --output <scratch dir>/pr<id>-steps.json
+dotnet "<skill base dir>/tool/cluster-changes/ClusterChanges.dll" --repo <clone> --base <base> --head <head> --exclude-tests --output <scratch dir>/pr<id>-steps.json
 ```
 
 - `--output` goes to a scratch folder outside the clone (the session files folder when the host has one). Progress goes to stderr; discard it unless the run fails.
 - `--exclude-tests` is the default; the user can turn it off.
 - Requirements: .NET 10 SDK or newer, git; Node.js 18+ for TypeScript files.
 - Exit code `2` or an empty `steps`: rerun with stderr visible and read it.
-- `tool/ClusterChanges.dll` missing means a broken install: tell the user to reinstall the plugin.
+- `tool/cluster-changes/ClusterChanges.dll` missing means a broken install: tell the user to reinstall the plugin.
 
 ## 3. Plan the presented steps
 

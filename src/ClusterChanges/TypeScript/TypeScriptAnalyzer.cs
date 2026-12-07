@@ -13,7 +13,8 @@
  * Consequences:
  *   - Requires Node.js 18+ on PATH (or --node). If it is missing, TypeScript hunks become fact-less regions and a
  *     diagnostic explains why.
- *   - The bundle path can be overridden with CLUSTER_CHANGES_TS_ANALYZER.
+ *   - The bundle is looked up in `ts-analyzer/` next to the binaries, then in `../ts-analyzer/` (the plugin's
+ *     layout); CLUSTER_CHANGES_TS_ANALYZER overrides both.
  */
 using System.Diagnostics;
 using System.Text.Json;
@@ -31,9 +32,19 @@ public sealed class TypeScriptAnalyzer(string? nodePath = null, string? bundlePa
         || path.EndsWith(".mts", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".cts", StringComparison.OrdinalIgnoreCase);
 
-    public static string DefaultBundlePath() =>
-        Environment.GetEnvironmentVariable("CLUSTER_CHANGES_TS_ANALYZER")
-        ?? Path.Combine(AppContext.BaseDirectory, "ts-analyzer", "ts-analyzer.js");
+    public static string DefaultBundlePath()
+    {
+        var overridden = Environment.GetEnvironmentVariable("CLUSTER_CHANGES_TS_ANALYZER");
+        if (overridden is not null)
+        {
+            return overridden;
+        }
+
+        // Build output and the dotnet tool keep the bundle in a subfolder; the plugin keeps it in a sibling folder.
+        var nested = Path.Combine(AppContext.BaseDirectory, "ts-analyzer", "ts-analyzer.js");
+        var sibling = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "ts-analyzer", "ts-analyzer.js"));
+        return File.Exists(nested) || !File.Exists(sibling) ? nested : sibling;
+    }
 
     public async Task<AnalysisResult> AnalyzeAsync(AnalysisRequest request, CancellationToken cancellationToken = default)
     {
