@@ -1,0 +1,18 @@
+﻿{
+  "name": "cluster-changes-ts-analyzer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ClusterChanges per-line facts for TypeScript/Angular via the TypeScript Compiler API.",
+  "main": "dist/ts-analyzer.js",
+  "scripts": {
+    "build": "tsc --noEmit -p . && esbuild src/main.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/ts-analyzer.js --log-level=warning",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "typescript": "~6.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "immersive-code-review",
+  "metadata": {
+    "description": "Step-by-step PR review powered by the cluster-changes utility",
+    "version": "0.1.0"
+  },
+  "owner": {
+    "name": "Archil (odzeli)",
+    "url": "https://github.com/odzeli"
+  },
+  "plugins": [
+    {
+      "name": "immersive-code-review",
+      "source": "plugin",
+      "description": "Step-by-step PR review: the bundled cluster-changes utility splits a PR into def-use review steps (C# and TypeScript), and the skill walks through them one per turn.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Archil (odzeli)",
+        "url": "https://github.com/odzeli"
+      },
+      "homepage": "https://github.com/odzeli/immersive-code-review",
+      "repository": "https://github.com/odzeli/immersive-code-review",
+      "license": "MIT",
+      "keywords": ["code-review", "pull-request", "azure-devops", "github", "csharp", "typescript"]
+    }
+  ]
+}

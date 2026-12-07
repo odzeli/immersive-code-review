@@ -1,0 +1,42 @@
+name: plugin
+
+# Installs from GitHub take the plugin exactly as committed, so the published utility (tool/) lives in git.
+# This workflow tests the utility and, on main, republishes tool/ whenever the utility's sources change.
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'tests/**', 'build-plugin.ps1', 'global.json', '.github/workflows/plugin.yml']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test
+        run: dotnet test
+
+      - name: Publish tool/
+        shell: pwsh
+        run: ./build-plugin.ps1
+
+      - name: Commit tool/
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git add plugin/skills/immersive-code-review/tool
+          if git diff --cached --quiet; then echo "tool/ is up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(plugin): republish tool/ [skip ci]"
+          git push

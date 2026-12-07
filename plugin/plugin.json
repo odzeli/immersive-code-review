@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "immersive-code-review",
+  "version": "0.1.0",
+  "description": "Step-by-step PR review: the bundled cluster-changes utility splits a PR into def-use review steps (C# and TypeScript), and the skill walks through them one per turn.",
+  "author": {
+    "name": "Archil (odzeli)",
+    "url": "https://github.com/odzeli"
+  },
+  "homepage": "https://github.com/odzeli/immersive-code-review",
+  "repository": "https://github.com/odzeli/immersive-code-review",
+  "license": "MIT",
+  "keywords": ["code-review", "pull-request", "azure-devops", "github", "csharp", "typescript"]
+}
