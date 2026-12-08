@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/odzeli/immersive-code-review/schemas/comments.schema.json",
+  "title": "Immersive review: comments.json",
+  "description": "Every review thread shown in the diff. Thread ids are unique in the file, message ids too. Lines are 1-based in the version of the side: 'head' is the working file (right side), 'base' the merge-base version (left side).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "threads"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1, "description": "Format version. The extension rejects versions it does not know." },
+    "threads": { "type": "array", "items": { "$ref": "#/definitions/thread" } }
+  },
+  "definitions": {
+    "thread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "path", "side", "startLine", "endLine", "resolved", "messages"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Unique thread id, e.g. t12." },
+        "kind": {
+          "enum": ["explanation", "discussion", "prDraft", "pr"],
+          "description": "explanation: the agent's step comment. discussion: the user talks to the agent; never leaves the machine. prDraft: meant for the pull request, not published yet. pr: mirror of a pull request thread."
+        },
+        "path": { "type": "string", "minLength": 1, "description": "Path relative to the repository root, with / separators." },
+        "side": { "enum": ["head", "base"] },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "step": { "type": "integer", "minimum": 1, "description": "Presented step of an explanation." },
+        "resolved": { "type": "boolean" },
+        "messages": { "type": "array", "items": { "$ref": "#/definitions/message" } },
+        "remote": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "url"],
+          "description": "The pull request thread a 'pr' thread mirrors. Written by the extension only.",
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "url": { "type": "string", "minLength": 1 },
+            "replyToId": { "type": "string" }
+          }
+        },
+        "publishRequested": { "type": "boolean", "description": "Discussion: the user pressed Publish to PR and waits for the agent's text." },
+        "linkedThreadId": { "type": "string", "description": "Discussion: the pr thread created from it. pr thread: the discussion it came from." },
+        "draft": { "type": "string", "description": "Text kept for the pull request while none exists." },
+        "outdated": { "type": "boolean", "description": "The lines were rewritten after the thread was written; its position is approximate." },
+        "publish": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "text"],
+          "description": "A publication request. The agent writes status 'pending' with the final text; the extension publishes it and sets 'published' (with url), 'draft' (no pull request yet) or 'failed' (with error).",
+          "properties": {
+            "status": { "enum": ["pending", "published", "draft", "failed"] },
+            "text": { "type": "string", "minLength": 1 },
+            "url": { "type": "string" },
+            "error": { "type": "string" },
+            "at": { "type": "string" }
+          }
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "author", "body", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Unique message id, e.g. m31." },
+        "author": { "enum": ["user", "agent", "prReviewer"] },
+        "authorName": { "type": "string" },
+        "body": { "type": "string", "description": "Markdown." },
+        "createdAt": { "type": "string", "minLength": 1, "description": "ISO 8601 time." },
+        "pending": { "type": "boolean", "description": "A user message the agent has not answered or acted on yet." },
+        "delivered": { "type": "boolean", "description": "The agent has seen this pending message." },
+        "toPr": { "type": "boolean", "description": "The user wrote it with the PR prefix." },
+        "remoteId": { "type": "string", "description": "Comment id on the pull request host." }
+      }
+    }
+  }
+}

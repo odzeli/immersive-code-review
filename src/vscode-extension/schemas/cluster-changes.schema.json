@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/odzeli/immersive-code-review/schemas/cluster-changes.schema.json",
+  "title": "Immersive review: cluster-changes.json",
+  "description": "The cluster-changes utility's output, copied unchanged. The utility owns the format (src/ClusterChanges/Output/Report.cs); this schema checks the fields the extension reads and allows the others.",
+  "type": "object",
+  "required": ["baseCommit", "headCommit", "steps"],
+  "properties": {
+    "base": { "type": "string" },
+    "head": { "type": "string" },
+    "baseCommit": { "type": "string", "pattern": "^[0-9a-fA-F]{7,64}$" },
+    "headCommit": { "type": "string", "pattern": "^[0-9a-fA-F]{7,64}$" },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "hunks"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "trivial": { "type": "boolean" },
+          "kind": { "type": "string" },
+          "hunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "file", "oldRange", "newRange"],
+              "properties": {
+                "id": { "type": "string" },
+                "file": { "type": "string", "minLength": 1 },
+                "oldFile": { "type": "string" },
+                "language": { "type": "string" },
+                "oldRange": { "$ref": "#/definitions/range" },
+                "newRange": { "$ref": "#/definitions/range" }
+              }
+            }
+          },
+          "layers": { "type": "array" }
+        }
+      }
+    },
+    "excluded": { "type": "array" },
+    "unclustered": { "type": "array" }
+  },
+  "definitions": {
+    "range": {
+      "type": "object",
+      "required": ["start", "count"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

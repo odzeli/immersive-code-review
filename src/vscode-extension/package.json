@@ -1,0 +1,660 @@
+{
+  "name": "immersive-code-review",
+  "displayName": "Immersive Code Review",
+  "description": "Review a branch or pull request in real diffs: review steps from cluster-changes, agent comments in the diff, and comment sync with Azure DevOps and GitHub pull requests.",
+  "version": "0.1.0",
+  "publisher": "odzeli",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odzeli/immersive-code-review"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "code review",
+    "pull request",
+    "azure devops",
+    "github",
+    "copilot"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "agentsWindow": {
+      "supported": true
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "chatSkills": [
+      {
+        "path": "./skills/immersive-code-review/SKILL.md"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/immersive-review/*/review.json",
+        "url": "./schemas/review.schema.json"
+      },
+      {
+        "fileMatch": "**/immersive-review/*/comments.json",
+        "url": "./schemas/comments.schema.json"
+      },
+      {
+        "fileMatch": "**/immersive-review/*/cluster-changes.json",
+        "url": "./schemas/cluster-changes.schema.json"
+      }
+    ],
+    "views": {
+      "scm": [
+        {
+          "id": "immersiveReview.steps",
+          "name": "PR Review"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "immersiveReview.steps",
+        "contents": "No review is active.\nAsk the agent in chat: \"walk me through <PR link> step by step\". The immersive-code-review skill starts the review here.\n[Open Review Folder…](command:immersiveReview.openReview)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "immersiveReview.send",
+        "title": "Send",
+        "category": "Immersive Review"
+      },
+      {
+        "command": "immersiveReview.publishThread",
+        "title": "Publish to PR",
+        "category": "Immersive Review",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "immersiveReview.openRemoteThread",
+        "title": "Open in Pull Request",
+        "category": "Immersive Review",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "immersiveReview.resolveThread",
+        "title": "Resolve",
+        "category": "Immersive Review",
+        "icon": "$(check)"
+      },
+      {
+        "command": "immersiveReview.reopenThread",
+        "title": "Reopen",
+        "category": "Immersive Review",
+        "icon": "$(issue-reopened)"
+      },
+      {
+        "command": "immersiveReview.openDiff",
+        "title": "Open Diff",
+        "category": "Immersive Review"
+      },
+      {
+        "command": "immersiveReview.openStepChanges",
+        "title": "Open Step Changes",
+        "category": "Immersive Review",
+        "icon": "$(diff-multiple)"
+      },
+      {
+        "command": "immersiveReview.openFileWithoutDiff",
+        "title": "Open File Without Diff",
+        "category": "Immersive Review",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "immersiveReview.askNextStep",
+        "title": "Ask Agent for Next Step",
+        "category": "Immersive Review",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "immersiveReview.resendPending",
+        "title": "Send Waiting Comments to the Agent",
+        "category": "Immersive Review"
+      },
+      {
+        "command": "immersiveReview.copyPendingForAgent",
+        "title": "Copy Pending Comments for Agent",
+        "category": "Immersive Review",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "immersiveReview.openReview",
+        "title": "Open Review Folder…",
+        "category": "Immersive Review"
+      },
+      {
+        "command": "immersiveReview.openReviewFiles",
+        "title": "Reveal Review Files",
+        "category": "Immersive Review"
+      },
+      {
+        "command": "immersiveReview.refreshPullRequest",
+        "title": "Refresh Pull Request Comments",
+        "category": "Immersive Review",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "immersiveReview.setAzureDevOpsPat",
+        "title": "Set Azure DevOps Personal Access Token",
+        "category": "Immersive Review"
+      },
+      {
+        "command": "immersiveReview.endReview",
+        "title": "End Review",
+        "category": "Immersive Review",
+        "icon": "$(close)"
+      },
+      {
+        "command": "immersiveReview.openWalkthrough",
+        "title": "Open Walkthrough",
+        "category": "Immersive Review",
+        "icon": "$(book)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "immersiveReview.send",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.publishThread",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.openRemoteThread",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.resolveThread",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.reopenThread",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.openDiff",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.openStepChanges",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.openFileWithoutDiff",
+          "when": "false"
+        },
+        {
+          "command": "immersiveReview.askNextStep",
+          "when": "immersiveReview.active"
+        },
+        {
+          "command": "immersiveReview.resendPending",
+          "when": "immersiveReview.active"
+        },
+        {
+          "command": "immersiveReview.copyPendingForAgent",
+          "when": "immersiveReview.active"
+        },
+        {
+          "command": "immersiveReview.openReviewFiles",
+          "when": "immersiveReview.active"
+        },
+        {
+          "command": "immersiveReview.refreshPullRequest",
+          "when": "immersiveReview.hasPullRequest"
+        },
+        {
+          "command": "immersiveReview.endReview",
+          "when": "immersiveReview.active"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "immersiveReview.askNextStep",
+          "when": "view == immersiveReview.steps && immersiveReview.active",
+          "group": "navigation@1"
+        },
+        {
+          "command": "immersiveReview.copyPendingForAgent",
+          "when": "view == immersiveReview.steps && immersiveReview.active",
+          "group": "navigation@1"
+        },
+        {
+          "command": "immersiveReview.refreshPullRequest",
+          "when": "view == immersiveReview.steps && immersiveReview.hasPullRequest",
+          "group": "navigation@2"
+        },
+        {
+          "command": "immersiveReview.endReview",
+          "when": "view == immersiveReview.steps && immersiveReview.active",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "immersiveReview.openStepChanges",
+          "when": "view == immersiveReview.steps && viewItem == step",
+          "group": "inline"
+        },
+        {
+          "command": "immersiveReview.openFileWithoutDiff",
+          "when": "view == immersiveReview.steps && viewItem == file",
+          "group": "inline"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "immersiveReview.send",
+          "when": "commentController == immersiveReview",
+          "group": "inline@1"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "immersiveReview.publishThread",
+          "when": "commentController == immersiveReview && commentThread =~ /\\bdiscussion\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "immersiveReview.openRemoteThread",
+          "when": "commentController == immersiveReview && commentThread =~ /\\bremote\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "immersiveReview.resolveThread",
+          "when": "commentController == immersiveReview && commentThread =~ /\\bisOpen\\b/",
+          "group": "inline@3"
+        },
+        {
+          "command": "immersiveReview.reopenThread",
+          "when": "commentController == immersiveReview && commentThread =~ /\\bisResolved\\b/",
+          "group": "inline@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Immersive Code Review",
+      "properties": {
+        "immersiveReview.openLinksInDiff": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a changed file of the active review opens in a new plain editor tab (for example from a link in chat), replace it with the review diff at the same line."
+        },
+        "immersiveReview.prCommentPrefix": {
+          "type": "string",
+          "default": "PR:",
+          "description": "A new comment that starts with this prefix is a comment for the pull request: the agent polishes it and publishes it. Any other comment is a local discussion with the agent."
+        },
+        "immersiveReview.prSyncIntervalMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "description": "How often to pull pull request threads into the diff. 0 turns periodic sync off."
+        },
+        "immersiveReview.azureDevOps.tenantId": {
+          "type": "string",
+          "default": "",
+          "description": "Microsoft Entra tenant of the Azure DevOps organization, when sign-in with the default tenant fails."
+        }
+      }
+    },
+    "languageModelTools": [
+      {
+        "name": "review_start",
+        "displayName": "Start immersive review",
+        "toolReferenceName": "reviewStart",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(git-pull-request)",
+        "userDescription": "Load cluster-changes steps into the PR Review view.",
+        "modelDescription": "Start (or restart) an immersive review. Pass the clone, the cluster-changes JSON written with --output, the presented-step plan and, when a pull request exists, its URL. The extension checks that .NET 10+ (and Node.js 18+ for TypeScript changes) are installed, writes the review files to <git dir>/immersive-review/<id>/ (review.json, cluster-changes.json, comments.json), lists the steps and changed files in the PR Review view and opens real diffs: the merge-base version on the left, the working file on the right. Call it again after the PR branch moved and cluster-changes was rerun: local threads move to the new head lines.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "Absolute path of the clone or worktree checked out at the head commit."
+            },
+            "stepsFile": {
+              "type": "string",
+              "description": "Absolute path of the cluster-changes JSON file."
+            },
+            "prUrl": {
+              "type": "string",
+              "description": "Azure DevOps or GitHub pull request URL. Omit when no pull request exists yet."
+            },
+            "plan": {
+              "type": "array",
+              "description": "Presented steps in presentation order. Each merges one or more utility steps. Omit to present the utility steps one to one.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A few words naming the change."
+                  },
+                  "utilitySteps": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Ids of the cluster-changes steps."
+                  }
+                },
+                "required": [
+                  "title",
+                  "utilitySteps"
+                ]
+              }
+            }
+          },
+          "required": [
+            "repo",
+            "stepsFile"
+          ]
+        }
+      },
+      {
+        "name": "review_showStep",
+        "displayName": "Show review step",
+        "toolReferenceName": "reviewShowStep",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(diff-multiple)",
+        "userDescription": "Open the diff of a review step.",
+        "modelDescription": "Make a presented step current in the PR Review view and open the diff of its files. Explanation comments of other steps collapse. Call it when you present step N, before writing its comments.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "integer",
+              "description": "1-based number of the presented step.",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "step"
+          ]
+        }
+      },
+      {
+        "name": "review_addComment",
+        "displayName": "Add review comment",
+        "toolReferenceName": "reviewAddComment",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(comment)",
+        "userDescription": "Annotate lines of the review diff.",
+        "modelDescription": "Add an explanation comment of a review step on lines of the diff. side 'head' (default) takes line numbers of the head version (the right side); side 'base' takes line numbers of the merge-base version (the left side), for deleted code. The text is Markdown. These comments are local and never go to the pull request.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Path relative to the repository root with / separators, or an absolute path inside the clone."
+            },
+            "startLine": {
+              "type": "integer",
+              "description": "1-based first line.",
+              "minimum": 1
+            },
+            "endLine": {
+              "type": "integer",
+              "description": "1-based last line.",
+              "minimum": 1
+            },
+            "side": {
+              "type": "string",
+              "enum": [
+                "head",
+                "base"
+              ]
+            },
+            "step": {
+              "type": "integer",
+              "description": "Presented step the comment belongs to.",
+              "minimum": 1
+            },
+            "text": {
+              "type": "string",
+              "description": "Markdown body.",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "file",
+            "startLine",
+            "endLine",
+            "text"
+          ]
+        }
+      },
+      {
+        "name": "review_listComments",
+        "displayName": "List review comments",
+        "toolReferenceName": "reviewListComments",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(comment-discussion)",
+        "userDescription": "Read the review threads.",
+        "modelDescription": "List review threads of the diff with their kind, file, lines, status and messages. Kinds: 'explanation' (your step comment), 'discussion' (the user talks to you; always local; publishRequested: true when the user pressed Publish to PR), 'prDraft' (the user's first message started with the PR prefix: publish it), 'pr' (a pull request thread, synced with the host). Each message has an author ('user', 'agent', 'prReviewer'), 'pending: true' when you have not answered or acted on it yet, and 'forPullRequest: true' when the user wrote it with the PR prefix.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "threadIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Only these threads."
+            },
+            "pendingOnly": {
+              "type": "boolean",
+              "description": "Only threads with pending user messages."
+            },
+            "includeResolved": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      {
+        "name": "review_reply",
+        "displayName": "Reply in review thread",
+        "toolReferenceName": "reviewReply",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(reply)",
+        "userDescription": "Answer in a review thread.",
+        "modelDescription": "Reply with Markdown in a local review thread (explanation, discussion, or a prDraft that cannot be published yet) and mark the user's pending messages in it as handled. Set resolve to true after answering a plain question. To post to the pull request use review_publishToPr.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "threadId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "resolve": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "threadId",
+            "text"
+          ]
+        }
+      },
+      {
+        "name": "review_resolve",
+        "displayName": "Resolve review threads",
+        "toolReferenceName": "reviewResolve",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(check)",
+        "userDescription": "Resolve local review threads.",
+        "modelDescription": "Mark local review threads (explanation, discussion) as resolved or unresolved. Pull request threads are resolved by the user only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "threadIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "resolved": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "threadIds"
+          ]
+        }
+      },
+      {
+        "name": "review_publishToPr",
+        "displayName": "Publish to pull request",
+        "toolReferenceName": "reviewPublishToPr",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(cloud-upload)",
+        "userDescription": "Post a review comment to the pull request.",
+        "modelDescription": "Post text to the pull request through the extension (never through Azure DevOps MCP or gh). With threadId: a 'prDraft' thread becomes a pull request thread on its lines; a 'pr' thread gets a reply; a 'discussion' gets a new linked pull request thread on the same lines. Without threadId, pass file, startLine and endLine (head lines, or side 'base') to post a new comment the user asked for in chat. The extension first checks that the pull request head still equals the reviewed head; if it moved, nothing is published. Without a pull request the text is kept as a draft.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "threadId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "description": "Final Markdown text for the pull request.",
+              "minLength": 1
+            },
+            "file": {
+              "type": "string",
+              "description": "Without threadId: path relative to the repository root."
+            },
+            "startLine": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "endLine": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "side": {
+              "type": "string",
+              "enum": [
+                "head",
+                "base"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "gettingStarted",
+        "title": "Get started with Immersive Code Review",
+        "description": "Review a pull request or a branch step by step in real diffs, together with the Copilot agent.",
+        "steps": [
+          {
+            "id": "requirements",
+            "title": "Check what you need",
+            "description": "git, the .NET 10 runtime, Node.js 18+ for TypeScript changes, and GitHub Copilot Chat in agent mode.\n[Open Chat](command:workbench.action.chat.open)",
+            "media": {
+              "markdown": "media/walkthrough/requirements.md"
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.chat.open"
+            ]
+          },
+          {
+            "id": "start",
+            "title": "Start a review",
+            "description": "Open the clone, then ask the agent: \"walk me through this PR <link> step by step\", or name a branch and its target.\n[Ask the Agent](command:workbench.action.chat.open?%7B%22query%22%3A%22walk%20me%20through%20this%20PR%20step%20by%20step%20%22%2C%22isPartialQuery%22%3Atrue%2C%22mode%22%3A%22agent%22%7D)",
+            "media": {
+              "markdown": "media/walkthrough/start.md"
+            }
+          },
+          {
+            "id": "stepsView",
+            "title": "Find the steps and open diffs",
+            "description": "PR Review in the Source Control side bar lists the steps and their files. A click opens the diff of the whole file.\n[Show PR Review](command:immersiveReview.steps.focus)",
+            "media": {
+              "markdown": "media/walkthrough/steps-view.md"
+            },
+            "completionEvents": [
+              "onView:immersiveReview.steps"
+            ]
+          },
+          {
+            "id": "comments",
+            "title": "Comment in the diff",
+            "description": "Plain text is a discussion with the agent. Start with PR: to publish to the pull request. A discussion has a Publish to PR button.",
+            "media": {
+              "markdown": "media/walkthrough/comments.md"
+            }
+          },
+          {
+            "id": "nextStep",
+            "title": "Go to the next step",
+            "description": "Say \"next\" in chat, or press the arrow in the PR Review title bar.\n[Ask for the Next Step](command:immersiveReview.askNextStep)",
+            "media": {
+              "markdown": "media/walkthrough/next-step.md"
+            },
+            "completionEvents": [
+              "onCommand:immersiveReview.askNextStep"
+            ]
+          },
+          {
+            "id": "signIn",
+            "title": "Sign in to Azure DevOps and GitHub",
+            "description": "GitHub and Azure DevOps use your VS Code accounts. For Azure DevOps you can set a personal access token instead.\n[Set Azure DevOps PAT](command:immersiveReview.setAzureDevOpsPat)",
+            "media": {
+              "markdown": "media/walkthrough/sign-in.md"
+            },
+            "completionEvents": [
+              "onCommand:immersiveReview.setAzureDevOpsPat"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc --noEmit -p . && esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning",
+    "watch": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=dist/extension.js --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsc -p tsconfig.test.json && node --test \"out-test/src/test/**/*.test.js\"",
+    "copy-skill": "node scripts/copy-skill.js",
+    "package": "npm run build && npm run copy-skill && node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && vsce package --no-dependencies --out dist/immersive-code-review.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.100.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  }
+}

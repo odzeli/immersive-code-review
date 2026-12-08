@@ -3,12 +3,15 @@
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_plugin-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Dodzeli%252Fimmersive-code-review%26plugin%3Dimmersive-code-review)
 [![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_plugin-24bfa5?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode-insiders%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Dodzeli%252Fimmersive-code-review%26plugin%3Dimmersive-code-review)
 
-Two things live in this repository:
+Three things live in this repository:
 
-- **`immersive-code-review`**: a GitHub Copilot agent plugin. It walks you through a pull request one review step
-  per turn, and explains each step as a change to the running system: why it was made, where it fits, what it
-  affects, and what to check. It annotates the changed lines with comments and can post your remarks back to the PR.
-- **`cluster-changes`**: the .NET utility the plugin runs to cut a PR into those steps. It implements the
+- **Immersive Code Review for VS Code** (`src/vscode-extension`): the extension that carries the review. It ships
+  the `immersive-code-review` skill with the `cluster-changes` utility and shows the review in real diffs.
+  [Details below](#the-vs-code-extension).
+- **`immersive-code-review`**: the same skill as a GitHub Copilot agent plugin (`plugin/`, the skill's one source).
+  It walks you through a pull request one review step per turn, and explains each step as a change to the running
+  system: why it was made, where it fits, what it affects, and what to check.
+- **`cluster-changes`**: the .NET utility the skill runs to cut a PR into those steps. It implements the
   **ClusterChanges** algorithm (Barnett, Bird, Brunet, Lahiri, *Helping Developers Help Themselves: Automatic
   Decomposition of Code Review Changesets*, ICSE 2015) for C# (Roslyn) and TypeScript/Angular (TypeScript Compiler API).
 
@@ -17,6 +20,9 @@ two hunks into one step. The model only orders, explains and reviews the steps.
 [How it works, in plain words](docs/how-it-works.md).
 
 ## Install the plugin
+
+The plugin carries the same skill as the extension. The skill now writes its review into review files that the
+extension shows, so install the extension ([below](#the-vs-code-extension)); the plugin route is kept for now.
 
 **VS Code (Agents window or Chat):** click a badge above, or open
 `vscode://chat-plugin/install?source=odzeli%2Fimmersive-code-review&plugin=immersive-code-review`.
@@ -39,11 +45,49 @@ copilot plugin install immersive-code-review@immersive-code-review
 
 **Use it:** give the agent a PR link, e.g. *"walk me through https://github.com/owner/repo/pull/42 step by step"*.
 It finds or prepares a local clone on the PR branch, runs the utility, shows the plan and the first step, and waits.
-Say *"next"* to continue, ask questions in between, or comment on the annotated lines. A comment addressed to the
-author ("for the author", "to the PR") is posted to the PR.
+Say *"next"* to continue, ask questions in between, or comment on the lines in the diff.
 
-The line annotations use the comment tools of the VS Code Agents window. In the terminal CLI, the step carries the
-same comments as text.
+## The VS Code extension
+
+One install brings everything: the extension contributes the `immersive-code-review` skill to the chat
+(`contributes.chatSkills`), and the skill's `tool/` folder with the `cluster-changes` binaries and the TypeScript
+analyzer. The agent runs the utility, plans the steps and writes the explanations; the extension shows them.
+
+- **PR Review** in the Source Control side bar lists the review steps with their files, and **All changes**. A click
+  opens the diff of the whole file: the merge-base version on the left, the working file on the right.
+- **Links in chat open the diff.** A changed file opened as a plain tab (a `File.cs:42` link in the agent's answer)
+  is replaced by the review diff at that line.
+- **The agent's comments live in the diff**; the current step's comments are expanded, other steps folded.
+- **Every comment you write goes to the agent** as a chat message. Plain text is a local discussion: the agent
+  answers in chat and in the thread. Text that starts with `PR:` is for the pull request: the agent polishes it into
+  English and the extension publishes it. A discussion has a **Publish to PR** button. When a comment cannot reach the
+  chat, it waits in the review files; **Copy Pending Comments for Agent** puts the list on the clipboard.
+- **Pull request threads sync** with Azure DevOps and GitHub (REST APIs, VS Code sign-in or an Azure DevOps PAT).
+  Publishing is blocked when the PR head moved past the reviewed head. Without a PR (a branch against its target),
+  PR comments stay as drafts until the PR exists.
+
+**Review files are the source of truth.** A review lives in `<git dir>/immersive-review/<id>/` of the reviewed clone,
+so it never reaches a commit:
+
+| File | Content |
+| --- | --- |
+| `review.json` | version, clone, PR URL, the presented-step plan, the current step |
+| `cluster-changes.json` | the utility's output, unchanged |
+| `comments.json` | every thread in the diff: explanations, discussions, PR drafts with publication requests, mirrored PR threads |
+
+Each file has a JSON Schema in [`src/vscode-extension/schemas`](src/vscode-extension/schemas). The extension
+validates the files on load, shows schema errors when you edit them in VS Code, rejects unknown versions, and watches
+the folder. The `review_*` agent tools are thin wrappers that write the same files, so an agent that does not see the
+tools (the Agents window, a CLI) writes the files as the skill describes and the extension picks them up.
+
+**Requirements:** git; the .NET 10 runtime or newer; Node.js 18+ for TypeScript changes (`review_start` checks them
+and says what to install). For reading Azure DevOps PRs, the Azure DevOps MCP server; for GitHub, the GitHub CLI.
+
+**Install:** build the VSIX (`pwsh ./build-plugin.ps1 -Extension`, or download the `immersive-code-review-vsix`
+artifact of the plugin workflow), then `code --install-extension src/vscode-extension/dist/immersive-code-review.vsix`
+(`code-insiders` for Insiders). The Chat view in agent mode is where the tools are known to reach the agent; the
+manifest also opts in to the Agents window (`capabilities.agentsWindow`). See the
+[extension README](src/vscode-extension/README.md) for settings and commands.
 
 ## The utility
 
@@ -205,6 +249,7 @@ src/ClusterChanges/
   Cli/          orchestration, path filter (generated code, tests)
   Output/       JSON model
 src/ts-analyzer/  TypeScript Compiler API (typescript 6.x; 7.x has no JS API), bundled by esbuild into one file
+src/vscode-extension/  the VS Code extension: review tree, diffs, comments, PR sync, review_* agent tools
 plugin/           the Copilot plugin; tool/ holds the published utility (cluster-changes/ and ts-analyzer/)
 docs/how-it-works.md  how it all works, in plain words
 tests/ClusterChanges.Tests/  unit tests of the core and end-to-end tests on temporary git repositories
@@ -221,7 +266,12 @@ Other tools can call `analyze()` from `src/ts-analyzer` directly.
 dotnet test                       # the TypeScript end-to-end test is skipped without Node.js
 pwsh ./build-plugin.ps1           # publish the utility into plugin/skills/immersive-code-review/tool/
 pwsh ./build-plugin.ps1 -Install  # also register this clone as a local marketplace and install the plugin from it
+pwsh ./build-plugin.ps1 -Extension  # also test and package the VS Code extension (VSIX with the skill and the utility)
 ```
+
+Extension development: `npm install`, then `npm test` (unit tests of `src/core` and the schemas) and `npm run watch`
+in `src/vscode-extension`; `npm run copy-skill` copies the skill from `plugin/` into the extension (edit the skill
+only in `plugin/`). Press F5 with that folder open to start an Extension Development Host.
 
 A plugin installed from a local marketplace is loaded live from `plugin/`, so edits to `SKILL.md` and rebuilds apply
 from the next session. On every push to `main` that touches the utility, the

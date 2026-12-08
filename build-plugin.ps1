@@ -8,9 +8,13 @@
   and licenses.
   -Install registers this repository as the local marketplace `immersive-code-review` and installs the plugin.
   A local marketplace plugin is loaded live from plugin/, so later rebuilds need no reinstall.
+  -Extension also tests and packages the VS Code extension into src/vscode-extension/dist/immersive-code-review.vsix.
+  Packaging copies plugin/skills/immersive-code-review (SKILL.md and the freshly published tool/) into the extension,
+  so the skill has one source.
 #>
 param(
     [switch]$Install,
+    [switch]$Extension,
     [string]$Configuration = 'Release'
 )
 
@@ -38,6 +42,19 @@ Copy-Item (Join-Path $PSScriptRoot 'docs/how-it-works.md') (Join-Path $toolDir '
 
 $sizeMb = [math]::Round(((Get-ChildItem $toolDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "Plugin built: $pluginDir (tool: $sizeMb MB)"
+
+if ($Extension) {
+    Push-Location (Join-Path $PSScriptRoot 'src/vscode-extension')
+    try {
+        foreach ($step in @('ci', 'test', 'run package')) {
+            Invoke-Expression "npm $step"
+            if ($LASTEXITCODE -ne 0) { throw "npm $step failed with exit code $LASTEXITCODE" }
+        }
+    } finally {
+        Pop-Location
+    }
+    Write-Host "Extension packaged: $(Join-Path $PSScriptRoot 'src/vscode-extension/dist/immersive-code-review.vsix')"
+}
 
 if ($Install) {
     # This Copilot CLI accepts no local path in `plugin install`; a local marketplace is the supported route.

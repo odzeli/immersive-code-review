@@ -2,6 +2,7 @@ name: plugin
 
 # Installs from GitHub take the plugin exactly as committed, so the published utility (tool/) lives in git.
 # This workflow tests the utility and, on main, republishes tool/ whenever the utility's sources change.
+# It also tests and packages the VS Code extension and uploads the VSIX as a build artifact.
 on:
   push:
     branches: [main]
@@ -30,6 +31,19 @@ jobs:
       - name: Publish tool/
         shell: pwsh
         run: ./build-plugin.ps1
+
+      - name: Test and package the VS Code extension (copies the skill and tool/ from plugin/)
+        working-directory: src/vscode-extension
+        run: |
+          npm ci
+          npm test
+          npm run package
+
+      - name: Upload the VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: immersive-code-review-vsix
+          path: src/vscode-extension/dist/immersive-code-review.vsix
 
       - name: Commit tool/
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

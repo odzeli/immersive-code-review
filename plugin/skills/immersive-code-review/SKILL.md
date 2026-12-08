@@ -1,6 +1,6 @@
 ﻿---
 name: immersive-code-review
-description: Step-by-step PR review driven by the cluster-changes utility, one step per turn, each showing how the change fits the running system. Use when the user asks to walk them through a PR ("walk me through this PR", "step by step"), gives an Azure DevOps or GitHub PR link to review in steps, says "next step" / "go on", or comments on the PR's files during such a review.
+description: Step-by-step PR review driven by the cluster-changes utility, one step per turn, each showing how the change fits the running system. Use when the user asks to walk them through a PR or a branch ("walk me through this PR", "step by step"), gives an Azure DevOps or GitHub PR link to review in steps, says "next step" / "go on", comments on the PR's files during such a review, or the Immersive Code Review extension sends "Review comments from the diff".
 ---
 
 # Immersive code review
@@ -9,7 +9,11 @@ Decompose a PR into review steps with **cluster-changes** (deterministic def-use
 
 The utility ships with this skill in `tool/` under the skill's base directory: the binaries in `tool/cluster-changes/` (entry point `tool/cluster-changes/ClusterChanges.dll`), the TypeScript analyzer in `tool/ts-analyzer/`, its options and JSON format in `tool/README.md`, the algorithm in plain words in `tool/docs/how-it-works.md`.
 
+The skill ships inside the Immersive Code Review extension for VS Code, which shows the review: the steps and changed files in its **PR Review** view, real diffs (merge-base on the left, the working file on the right), comments in the diff, PR threads synced with Azure DevOps and GitHub. The review lives in **review files** (section 3) that the extension watches. When the `review_*` tools are offered, use them: they write the same files and report warnings and errors. When they are not (the Agents window, a CLI), write the files yourself as section 3 describes; the extension picks them up.
+
 ## 1. Resolve the PR
+
+Without a PR (the user names a source branch to review against a target branch), `base` is the target branch and `head` the source branch, both fetched from `origin`; skip the PR host lookup and pass no `prUrl` later.
 
 Take `base` (target) and `head` (source) commits from the PR host:
 
@@ -35,11 +39,11 @@ Take `base` (target) and `head` (source) commits from the PR host:
 dotnet "<skill base dir>/tool/cluster-changes/ClusterChanges.dll" --repo <clone> --base <base> --head <head> --exclude-tests --output <scratch dir>/pr<id>-steps.json
 ```
 
-- `--output` goes to a scratch folder outside the clone (the session files folder when the host has one). Progress goes to stderr; discard it unless the run fails.
+- `--output` goes to a scratch folder outside the clone (the session files folder when the host has one); `review_start` copies it into the review folder. Without the tools, write it straight to `<review folder>/cluster-changes.json` (section 3). Progress goes to stderr; discard it unless the run fails.
 - `--exclude-tests` is the default; the user can turn it off.
-- Requirements: .NET 10 SDK or newer, git; Node.js 18+ for TypeScript files.
+- Requirements: the .NET 10 runtime or newer, git; Node.js 18+ for TypeScript files. `review_start` checks them and says what to install; without the tools, a failing `dotnet --list-runtimes` or `node --version` tells the same.
 - Exit code `2` or an empty `steps`: rerun with stderr visible and read it.
-- `tool/cluster-changes/ClusterChanges.dll` missing means a broken install: tell the user to reinstall the plugin.
+- `tool/cluster-changes/ClusterChanges.dll` missing means a broken install: tell the user to reinstall the extension.
 
 ## 3. Plan the presented steps
 
@@ -47,12 +51,74 @@ dotnet "<skill base dir>/tool/cluster-changes/ClusterChanges.dll" --repo <clone>
 - Order by meaning: follow the PR title or the intent (main fix first). Inside a step, follow the utility's `layers` (definers before users).
 - When a presented step merges unrelated utility steps, say so plainly ("this step merges a few unrelated small changes") and leave out the utility step numbers.
 
+### Review files
+
+Once the plan is ready, before presenting step 1, start the review.
+
+- **With the tools:** call `review_start` with `repo` (the clone), `stepsFile` (the utility's JSON), `prUrl` (omit it when there is no PR yet) and `plan` (the presented steps in order, each `{ title, utilitySteps }`).
+- **Without the tools:** write the review folder yourself. The extension opens a review written in the git dir of a workspace folder; otherwise ask the user to run **Immersive Review: Open Review Folder…**.
+- **Warnings and errors.** Pass the warnings on to the user: the clone is not at the head commit, reviewed files have uncommitted changes, the PR moved since the run. When comments still wait for you, handle them first (section 7). Without the tools, check the same yourself: `git rev-parse HEAD`, and `git status --porcelain -- <files>`.
+- **After the author pushes:** rerun the utility and start the review again. Local threads move to the new lines.
+
+**The folder.** It is `<git dir>/immersive-review/<id>/`:
+
+- `<git dir>` is `git rev-parse --absolute-git-dir` in the clone. It sits inside `.git`, so nothing reaches a commit.
+- `<id>` is one of:
+  - `ado-<project>-<repo>-<pr id>`;
+  - `gh-<owner>-<repo>-<number>`;
+  - `branch-<head branch>`.
+
+  Every character other than a letter, digit, `.`, `-` or `_` becomes `_`.
+- The extension watches the folder: a change shows in the view and the diff within a second.
+
+**Schemas.** Each file has a JSON Schema in the extension's `schemas/` folder, `<skill base dir>/../../schemas/`. A file that breaks its schema, or carries a `version` other than 1, is rejected as a whole. The view and every tool result show the error, and the review refuses changes until the file is fixed.
+
+| File | Content | Written by |
+| --- | --- | --- |
+| `cluster-changes.json` | The utility's output, unchanged | `review_start`, or you with `--output` |
+| `review.json` | `version: 1`, `repo` (absolute clone path), `prUrl` (absent without a PR), `plan`, `currentStep` (the step being read; changing it opens that step's diff) | `review_start` and `review_showStep`, or you |
+| `comments.json` | `version: 1`, `threads`: every thread in the diff | The extension (user comments, PR sync, publication results), the tools, or you |
+
+```json
+{ "version": 1, "repo": "C:/src/shop", "prUrl": "https://dev.azure.com/org/Shop/_git/shop/pullrequest/123",
+  "plan": [ { "title": "Refunds in the order flow", "utilitySteps": [1, 4] }, { "title": "Small fixes", "utilitySteps": [2, 3] } ],
+  "currentStep": 1 }
+```
+
+**Threads in `comments.json`.** A thread has these fields:
+
+- `id`, `kind`, `path` (relative, `/`), `side` (`head` = the working file, `base` = the merge-base version), `startLine`, `endLine`, `resolved`, `messages`;
+- optional: `step`, `publish`, and fields only the extension writes: `remote`, `publishRequested`, `linkedThreadId`, `draft`, `outdated`.
+
+A message has `id`, `author` (`user`, `agent`, `prReviewer`), `body` (Markdown) and `createdAt` (ISO time), plus optional `pending`, `delivered` and `toPr`.
+
+Kinds:
+- `explanation`: your step comment.
+- `discussion`: the user talks to you. It never leaves the machine.
+- `prDraft`: meant for the PR.
+- `pr`: a mirror of a PR thread.
+
+Editing by hand:
+
+- Read the file right before you change it and write the whole file back: the user and the extension change it too.
+- New ids are `t<n>` for threads and `m<n>` for messages. Threads and messages share one counter; `n` must be larger than every number already used.
+- Never edit a `pr` thread's messages or `remote`; they mirror the PR.
+- To answer, append a message with `"author": "agent"`. On the user messages you read and answered, remove `pending` and `delivered`.
+- To publish, set `"publish": { "status": "pending", "text": "<final text>" }` on the thread. The extension posts it and sets the status:
+  - `published`, with `url`;
+  - `draft`: no PR yet;
+  - `failed`, with `error`.
+
+  Read the result a few seconds later.
+
 ## 4. Present one step
 
 Read the diff for the step's files (`git diff -U3 <base>...<head> -- <files>`) plus enough surrounding code to verify every claim (grep the head commit: who calls this, who sends a message, where a constant lives, how the host registers it, retry config). The step opens with two lines:
 
 - **Workdir**: the clone's absolute path, branch and short head SHA, e.g. `C:\src\shop` · `feature/1234-order-refunds` @ `af109a6`.
-- **Files**: one link per file of the step. Each link opens its file in a separate tab of the side panel, where the user reads and comments on it.
+- **Files**: one link per file of the step. A link to a changed file opens the review diff at that line.
+
+First make the step current: `review_showStep` with the step number, or set `currentStep` in `review.json`. The extension opens the step's diff and folds the comments of other steps.
 
 ### What a step and a comment explain
 
@@ -67,12 +133,11 @@ Put identifiers, paths and values in backticks. Use a small table when listing p
 
 ### Line comments
 
-Before sending the step, annotate its new code with `addComment`. The user reads these comments as the main explanation:
+Before sending the step, annotate its new code. The user reads these comments in the diff as the main explanation. Write each with `review_addComment` (`file` relative to the clone, `startLine`/`endLine` in the head version, `step` = N, `text`), or without the tools as an `explanation` thread in `comments.json` (section 3). Do not resolve the previous step's comments; the extension folds them.
 
 - **One comment per logical change**, not per hunk. Hunks that repeat one pattern (the same field copied in five selects) share a single comment on the first of them, which names the other lines. A hunk carrying its own decision gets its own comment.
 - Skip hunks with `newRange.count` 0 (deletion only) and `triviaOnly` hunks; the user wants only what was added or changed.
-- Range: `newRange.start` to `start + count - 1`, from column 1 to the last line's length + 1, in the head version.
-- `resourceUri`: a file URI with an encoded drive colon on Windows, e.g. `file:///c%3A/src/shop/Orders/OrderService.cs`.
+- Lines: `newRange.start` to `start + count - 1`, in the head version.
 - Text: the four blocks above, narrowed to these lines; the comment renders as Markdown:
   ```markdown
   ### Step N · <change in a few words, `code` in backticks>
@@ -90,9 +155,6 @@ Before sending the step, annotate its new code with `addComment`. The user reads
   - ⚠️ risk; nest sub-cases as indented bullets
   - ❓ question to the author
   ```
-- These comments are `kind: codeReview`. Section 7 treats only `kind: user` as the user's comments.
-- When the user moves to the next step, resolve the previous step's markers with `resolveComments`.
-- Without the comment tools (`addComment` and the rest are absent, e.g. in the terminal CLI), the step carries the comments itself: after the overview, one block per comment headed by the link to its line.
 
 ### The step in chat
 
@@ -139,33 +201,33 @@ The user drills into terms and mechanisms between steps ("what is an outbox", "w
 
 ## 7. Comments on code
 
-The user comments on lines of the opened files. Read them with `listComments`: each has `resourceUri`, `range` and `text`; act only on `kind: user`. They may arrive through the Submit Feedback button, which loads `act-on-feedback`. During a review this section takes precedence: a comment is a question or a PR comment, and code stays unchanged unless the user explicitly asks for an edit.
+During a review this section takes precedence: a comment is a question, a remark or a PR comment, and code stays unchanged unless the user explicitly asks for an edit.
 
-Classify each comment:
+Polishing a PR comment, everywhere: in English unless the user asks otherwise. The user's words are the substance: polish them into problem → impact → suggestion and add no claims of your own.
 
-- **Question** (the default): answer as in section 6, anchored to the commented range, in chat. Then resolve it with `resolveComments`.
-- **PR comment**: when the user says so ("to the PR", "for the author"), or the text is plainly addressed to the PR author (a change request or a question to them). Stated: post it. Inferred from context: show the draft and post after the user confirms.
+Every comment the user writes in the diff goes through you. It reaches you in one of two ways:
 
-Posting a PR comment, common to both hosts:
+- **Chat message from the extension.** In the VS Code chat, the extension sends "Review comments from the diff …" with the thread ids, kinds and quoted text.
+- **The file.** Elsewhere, or when that message did not arrive, the user asks you to check the comments or pastes the copied list. The comments wait in `comments.json` as user messages with `pending: true`.
 
-- **Path**: URL-decode `resourceUri` and strip the clone root, using `/` separators: `src/Shop/Orders/OrderService.cs`.
-- **Lines**: the local file is the head version, so `range` gives the PR's right-side lines and offsets (one-based). Re-check that the clone HEAD still equals the PR's `head`. If the author has pushed since, fetch, map the range to the new head, and confirm with the user.
-- **Text**: in English unless the user asks otherwise. The user's comment is the substance: polish it into problem → impact → suggestion and add no claims of your own.
-- **Close the loop**: reply to the local comment with `replyToComment`, giving the link to the posted comment. Then resolve the local comment.
+Read them with `review_listComments` (`pendingOnly: true`, or the listed `threadIds`), or read `comments.json`. Act by kind:
 
-Azure DevOps (Azure DevOps MCP):
+| Thread | What the user wants | What you do |
+| --- | --- | --- |
+| `discussion` (no prefix) | A question or a remark to you. Always local | Answer as in section 6, anchored to the thread's lines, **both** in chat and in the thread (`review_reply`, or an agent message in the file). The thread version may be shorter. Resolve after answering a plain question; leave a remark open. Never publish a discussion on your own |
+| `discussion` with `publishRequested` | The user pressed **Publish to PR** | Write the PR comment from the user's messages in the thread. Take your own points only where the user agreed with them in the thread. Publish it on the discussion's id; the extension creates a linked PR thread |
+| `prDraft`, or a message with `toPr` (`forPullRequest` in `review_listComments`) | The user started with `PR:`: a comment for the PR | Polish and publish |
+| `pr` with a pending user message | A reply in a PR thread | Polish it as a reply in that conversation and publish |
 
-1. The path takes a leading `/`: `/src/Shop/Orders/OrderService.cs`.
-2. Get the file's `changeTrackingId` and the latest iteration from `repo_pull_request` action `get_changes`. Then call `repo_pull_request_thread_write` action `create` with `filePath`, `rightFileStartLine/Offset`, `rightFileEndLine/Offset` and the iteration context.
-3. The link is the PR URL the user gave plus `?discussionId=<threadId>`.
+**Publishing goes through the extension only**: `review_publishToPr`, or a `publish` request in `comments.json` (section 3). Never post with Azure DevOps MCP or `gh`: the thread in the diff would not learn about the comment.
 
-GitHub (`gh` CLI):
-
-1. `gh api repos/<owner>/<repo>/pulls/<number>/comments -f body=<text> -f commit_id=<head> -f path=<path> -f side=RIGHT -F line=<end line>`, adding `-F start_line=<start line> -f start_side=RIGHT` for a multi-line range.
-2. The link is the `html_url` of the response.
-
-The same classification applies to a comment the user writes in chat about a linked line.
+- **The extension's checks.** Before posting, the extension compares the PR's current head with the reviewed head. If the author pushed since, nothing is posted and the result says so. Tell the user, update the clone, rerun the utility, start the review again, then publish.
+- **After publishing**, show the published text and its link in chat.
+- **Without a PR**, the text is kept as a draft; tell the user. When the review later gets the PR URL, list the `prDraft` threads that carry a `draft` and offer to publish them in one go.
+- **A PR comment the user writes in chat** about a linked line: publish it with `review_publishToPr` passing `file`, `startLine` and `endLine` (no thread id). Without the tools, add a `prDraft` thread with a `publish` request.
+- **Resolving.** The user resolves PR threads with the button in the thread, which changes the PR too. You only resolve local threads.
+- **The PR's own conversation.** Threads authored `prReviewer` come from the PR. Read them as context; answer them only when the user asks.
 
 ## 8. Finish
 
-After the last step, give a 1–3 line verdict per step: the main fix, review notes, non-blocking suggestions. On request, turn review notes into English PR comments: a short heading, the problem, its impact, and a concrete suggestion.
+After the last step, give a 1–3 line verdict per step: the main fix, review notes, non-blocking suggestions. On request, turn review notes into English PR comments (a short heading, the problem, its impact, and a concrete suggestion) and publish them through the extension (section 7).
