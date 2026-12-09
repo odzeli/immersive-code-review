@@ -21,7 +21,7 @@ import { CommitContentProvider, DiffOpener, DiffTarget } from './diffs';
 import { LinkRedirect } from './linkRedirect';
 import { azureDevOpsPatSecret } from './pr/azureDevOps';
 import { ReviewManager, errorMessage } from './review';
-import { StepsTreeProvider } from './stepsView';
+import { StepsView } from './stepsView';
 import { registerTools } from './tools';
 import { baseScheme } from './uris';
 
@@ -31,14 +31,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const comments = new ReviewComments(reviews);
     const links = new LinkRedirect(reviews, diffs);
     const agent = new AgentBridge(reviews);
-    const tree = new StepsTreeProvider(reviews);
+    const tree = new StepsView(reviews);
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     const sync = new PullRequestSync(reviews, status);
 
     context.subscriptions.push(
-        reviews, comments, links, agent, status, sync,
+        reviews, comments, links, agent, tree, status, sync,
         vscode.workspace.registerTextDocumentContentProvider(baseScheme, new CommitContentProvider()),
-        vscode.window.registerTreeDataProvider('immersiveReview.steps', tree),
         ...registerTools(reviews, diffs),
 
         command('immersiveReview.send', (reply: vscode.CommentReply) => comments.send(reply)),

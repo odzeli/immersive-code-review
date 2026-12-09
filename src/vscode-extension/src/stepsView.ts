@@ -2,24 +2,30 @@
  * Decision rationale: The PR Review tree
  *
  * What: The tree in the Source Control side bar: the review header, the presented steps with their files, and
- * "All changes" with every changed file, like the Git changes list.
+ * "All changes" with every changed file, like the Git changes list. The tree follows the active editor: when a
+ * changed file's diff becomes active (from the tree, a link in chat, a tab switch), its row is selected.
  *
  * Why: The user wants the same entry point as the built-in Git view, but organized by the review steps and
- * opening the merge-base ↔ head diff instead of the working-tree diff.
+ * opening the merge-base ↔ head diff instead of the working-tree diff. A diff opened from chat must show in the
+ * tree too, so the user sees which step it belongs to.
  *
  * Decision: Two levels, step → files. A click on a file opens the diff of the whole file; the changed lines are
  * visible in the diff itself, so hunk nodes would only repeat them. A file touched by several steps appears under
  * each of them. The tree is rebuilt on every review change; it is small (tens of nodes), so no incremental updates.
+ * Following the editor: a row of the file that is already selected stays (the user clicked it under a step); else
+ * the current step's row, the first step's row, or the row under "All changes". The tree is revealed only while it
+ * is visible, because TreeView.reveal opens a hidden view and would switch the side bar away from the Explorer.
  *
  * Consequences:
  *   - Warnings (clone not at head, PR moved, comments waiting for the agent) appear as header rows, not as notifications.
+ *   - A collapsed step expands when the tree follows a file in it; keyboard focus stays in the editor.
  */
 
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ChangedFile } from './core/gitParsing';
 import { describePullRequest } from './core/prUrl';
-import { PresentedStep, StepFile } from './core/report';
+import { PresentedStep, StepFile, stepOfFile } from './core/report';
 import { ReviewManager } from './review';
 
 type Node =
@@ -37,6 +43,61 @@ const statusLetter: Record<ChangedFile['status'], string> = {
     copied: 'C',
     typeChanged: 'T',
 };
+
+/** The PR Review view: the tree and its following of the active editor. */
+export class StepsView implements vscode.Disposable {
+    private readonly provider: StepsTreeProvider;
+    private readonly view: vscode.TreeView<Node>;
+    private readonly disposables: vscode.Disposable[] = [];
+    private timer: NodeJS.Timeout | undefined;
+
+    constructor(private readonly reviews: ReviewManager) {
+        this.provider = new StepsTreeProvider(reviews);
+        this.view = vscode.window.createTreeView('immersiveReview.steps', { treeDataProvider: this.provider });
+        this.disposables.push(
+            this.view,
+            vscode.window.onDidChangeActiveTextEditor(() => this.schedule()),
+            vscode.window.tabGroups.onDidChangeTabs(() => this.schedule()),
+            this.view.onDidChangeVisibility(e => {
+                if (e.visible) {
+                    this.schedule();
+                }
+            }),
+        );
+    }
+
+    dispose(): void {
+        clearTimeout(this.timer);
+        this.disposables.forEach(d => d.dispose());
+    }
+
+    // Debounced: one diff opening fires several tab and editor events, and a redirected link replaces its tab.
+    private schedule(): void {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => void this.followActiveEditor(), 100);
+    }
+
+    private async followActiveEditor(): Promise<void> {
+        if (!this.view.visible || !this.reviews.active) {
+            return;
+        }
+        const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+        const uri = input instanceof vscode.TabInputTextDiff ? input.modified : input instanceof vscode.TabInputText ? input.uri : undefined;
+        const location = uri ? this.reviews.locate(uri) : undefined;
+        if (!location) {
+            return;
+        }
+        const selected = this.view.selection[0];
+        if (selected && (selected.type === 'file' || selected.type === 'changed') && selected.file.path === location.path) {
+            return;
+        }
+        const node = this.provider.nodeOf(location.path);
+        if (node) {
+            // The tree may be rebuilding at the same moment; the next editor change reveals again.
+            await Promise.resolve(this.view.reveal(node, { select: true, focus: false })).catch(() => undefined);
+        }
+    }
+}
 
 export class StepsTreeProvider implements vscode.TreeDataProvider<Node> {
     private readonly changeEmitter = new vscode.EventEmitter<Node | undefined>();
@@ -116,6 +177,32 @@ export class StepsTreeProvider implements vscode.TreeDataProvider<Node> {
             default:
                 return [];
         }
+    }
+
+    getParent(node: Node): Node | undefined {
+        switch (node.type) {
+            case 'file':
+                return { type: 'step', step: node.step };
+            case 'changed':
+                return { type: 'all', files: this.reviews.active?.changedFiles ?? [] };
+            default:
+                return undefined;
+        }
+    }
+
+    /** The row a file is revealed at: under its step (see stepOfFile), else under "All changes". */
+    nodeOf(filePath: string): Node | undefined {
+        const review = this.reviews.active;
+        if (!review) {
+            return undefined;
+        }
+        const step = stepOfFile(review.steps, review.currentStep, filePath);
+        const file = step?.files.find(f => f.path === filePath);
+        if (step && file) {
+            return { type: 'file', file, step };
+        }
+        const changed = review.changedFiles.find(f => f.path === filePath);
+        return changed ? { type: 'changed', file: changed } : undefined;
     }
 
     private header(): Node[] {

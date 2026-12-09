@@ -10,7 +10,7 @@ where you read the result:
   changed file. A file touched by several steps appears under each of them. A click opens the diff of the whole file:
   the merge-base version on the left, the working file on the right.
 - **Links in chat open the diff.** When the agent links `OrderService.cs:169`, the file opens as the review diff at
-  that line. **Open File Without Diff** opens the plain file.
+  that line, and **PR Review** selects the file under its step. **Open File Without Diff** opens the plain file.
 - **Comments live in the diff.** The agent's explanations of the current step are expanded; other steps are folded.
 - **Every comment you write goes to the agent.** A comment without a prefix is a local discussion: the agent answers
   in chat and in the thread. A comment that starts with `PR:` is for the pull request: the agent polishes it and the

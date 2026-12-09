@@ -5,7 +5,7 @@ import { dotnetRuntimeMajor, nodeMajor } from '../core/environment';
 import { mapLine, parseNameStatus, parsePorcelainPaths, parseZeroContextHunks } from '../core/gitParsing';
 import { adoCreateThreadBody, adoThreadsToRemote, githubCreateCommentBody, githubThreadsToRemote } from '../core/prMapping';
 import { parsePullRequestUrl } from '../core/prUrl';
-import { Report, buildPresentedSteps } from '../core/report';
+import { Report, buildPresentedSteps, stepOfFile } from '../core/report';
 import { ReviewFileError, parseClusterChangesFile, parseCommentsFile, parseReviewFile, serializeFile } from '../core/reviewFiles';
 import { RemoteThread, ThreadStore } from '../core/threads';
 
@@ -280,6 +280,17 @@ test('presented steps follow the plan, order files by layers and keep unplanned 
 });
 
 test('review.json: a valid file loads; an unknown version and unknown fields are rejected with a clear message', () => {
+test('an active diff is shown under the current step when it has the file, else under the first step with it', () => {
+    const step = (n: number, ...files: string[]) => ({ number: n, title: `s${n}`, utilitySteps: [n], files: files.map(p => ({ path: p, hunks: [] })) });
+    const steps = [step(1, 'a.cs'), step(2, 'b.cs', 'a.cs'), step(3, 'a.cs')];
+
+    assert.equal(stepOfFile(steps, 2, 'a.cs')?.number, 2);
+    assert.equal(stepOfFile(steps, 2, 'x.cs'), undefined);
+    assert.equal(stepOfFile(steps, 2, 'b.cs')?.number, 2);
+    assert.equal(stepOfFile(steps, 1, 'b.cs')?.number, 2);
+    assert.equal(stepOfFile(steps, undefined, 'a.cs')?.number, 1);
+});
+
     const valid = { version: 1, repo: 'C:/src/shop', prUrl: 'https://github.com/o/r/pull/1', plan: [{ title: 'Main fix', utilitySteps: [1, 2] }], currentStep: 1 };
     assert.deepEqual(parseReviewFile(JSON.stringify(valid)), valid);
 

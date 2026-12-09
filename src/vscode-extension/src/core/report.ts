@@ -1,8 +1,9 @@
 /*
  * Decision rationale: Presented steps from the cluster-changes report
  *
- * What: Types of the cluster-changes JSON the extension reads, and the conversion of the agent's plan
- * (presented steps, each merging utility steps) into steps with their files and hunks.
+ * What: Types of the cluster-changes JSON the extension reads, the conversion of the agent's plan
+ * (presented steps, each merging utility steps) into steps with their files and hunks, and the step a file
+ * belongs to when the tree follows the active diff.
  *
  * Why: The skill merges small utility steps into one presented step and reorders steps by meaning, so the
  * tree and the diffs must follow the agent's plan, not the raw utility order.
@@ -99,6 +100,12 @@ export function buildPresentedSteps(report: Report, plan?: PlanItem[]): Presente
         utilitySteps: item.utilitySteps,
         files: collectFiles(item.utilitySteps.map(id => byId.get(id)!)),
     }));
+}
+
+/** The step a file is shown under when its diff becomes active: the current step if it has the file, else the first step that has it. */
+export function stepOfFile(steps: PresentedStep[], currentStep: number | undefined, filePath: string): PresentedStep | undefined {
+    const withFile = steps.filter(s => s.files.some(f => f.path === filePath));
+    return withFile.find(s => s.number === currentStep) ?? withFile[0];
 }
 
 function collectFiles(steps: ReportStep[]): StepFile[] {
