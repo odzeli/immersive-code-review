@@ -71,14 +71,18 @@ so it never reaches a commit:
 
 | File | Content |
 | --- | --- |
-| `review.json` | version, clone, PR URL, the presented-step plan, the current step |
+| `review.json` | version, clone, PR URL, creation time, the presented-step plan, the current step |
 | `cluster-changes.json` | the utility's output, unchanged |
 | `comments.json` | every thread in the diff: explanations, discussions, PR drafts with publication requests, mirrored PR threads |
 
 Each file has a JSON Schema in [`src/vscode-extension/schemas`](src/vscode-extension/schemas). The extension
 validates the files on load, shows schema errors when you edit them in VS Code, rejects unknown versions, and watches
-the folder. The `review_*` agent tools are thin wrappers that write the same files, so an agent that does not see the
-tools (the Agents window, a CLI) writes the files as the skill describes and the extension picks them up.
+the folder. The agent acts on the review only through the `review_*` agent tools, thin wrappers over these files; when
+the tools do not reach the agent, the skill stops with a failure report instead of writing the files itself.
+
+A review request starts a new review. When one already exists for the PR or branch, the agent shows when it was
+created and last changed, whether it reviewed the current head, and its progress and comments (`review_find`), then
+asks whether to continue it or start a new one; a new one archives the old files to `<git dir>/immersive-review-archive/`.
 
 **Requirements:** git; the .NET 10 runtime or newer; Node.js 18+ for TypeScript changes (`review_start` checks them
 and says what to install). For reading Azure DevOps PRs, the Azure DevOps MCP server; for GitHub, the GitHub CLI.
