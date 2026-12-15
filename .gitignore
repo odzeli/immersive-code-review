@@ -4,7 +4,7 @@ node_modules/
 dist/
 out-test/
 src/vscode-extension/LICENSE
-src/vscode-extension/skills/
+src/vscode-extension/skills/immersive-code-review/tool/
 *.user
 .vs/
 TestResults/

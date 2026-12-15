@@ -685,8 +685,8 @@
     "watch": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=dist/extension.js --watch",
     "typecheck": "tsc --noEmit -p .",
     "test": "tsc -p tsconfig.test.json && node --test \"out-test/src/test/**/*.test.js\"",
-    "copy-skill": "node scripts/copy-skill.js",
-    "package": "npm run build && npm run copy-skill && node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && vsce package --no-dependencies --out dist/immersive-code-review.vsix"
+    "check-skill": "node scripts/check-skill.js",
+    "package": "npm run build && npm run check-skill &&  node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && vsce package --no-dependencies --out dist/immersive-code-review.vsix"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

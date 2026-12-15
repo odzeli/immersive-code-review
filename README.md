@@ -1,60 +1,68 @@
-# immersive-code-review
+# Immersive Code Review
 
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_plugin-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Dodzeli%252Fimmersive-code-review%26plugin%3Dimmersive-code-review)
-[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_plugin-24bfa5?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode-insiders%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Dodzeli%252Fimmersive-code-review%26plugin%3Dimmersive-code-review)
+[![build](https://github.com/odzeli/immersive-code-review/actions/workflows/build.yml/badge.svg)](https://github.com/odzeli/immersive-code-review/actions/workflows/build.yml)
 
-Three things live in this repository:
+Review a branch or a pull request in VS Code step by step, together with the Copilot agent. The repository holds:
 
-- **Immersive Code Review for VS Code** (`src/vscode-extension`): the extension that carries the review. It ships
-  the `immersive-code-review` skill with the `cluster-changes` utility and shows the review in real diffs.
-  [Details below](#the-vs-code-extension).
-- **`immersive-code-review`**: the same skill as a GitHub Copilot agent plugin (`plugin/`, the skill's one source).
-  It walks you through a pull request one review step per turn, and explains each step as a change to the running
+- **Immersive Code Review for VS Code** ([`src/vscode-extension`](src/vscode-extension)): the extension. It shows the
+  review in real diffs and gives the agent the `review_*` tools, and it ships the `immersive-code-review` skill
+  ([`SKILL.md`](src/vscode-extension/skills/immersive-code-review/SKILL.md)) together with the `cluster-changes`
+  utility. The skill walks you through the change one step per turn and explains each step as a change to the running
   system: why it was made, where it fits, what it affects, and what to check.
-- **`cluster-changes`**: the .NET utility the skill runs to cut a PR into those steps. It implements the
-  **ClusterChanges** algorithm (Barnett, Bird, Brunet, Lahiri, *Helping Developers Help Themselves: Automatic
-  Decomposition of Code Review Changesets*, ICSE 2015) for C# (Roslyn) and TypeScript/Angular (TypeScript Compiler API).
+- **`cluster-changes`** ([`src/ClusterChanges`](src/ClusterChanges), [`src/ts-analyzer`](src/ts-analyzer)): the .NET
+  utility the skill runs to cut the change into those steps. It implements the **ClusterChanges** algorithm (Barnett,
+  Bird, Brunet, Lahiri, *Helping Developers Help Themselves: Automatic Decomposition of Code Review Changesets*,
+  ICSE 2015) for C# (Roslyn) and TypeScript/Angular (TypeScript Compiler API).
 
 The steps are deterministic: no LLM takes part in the grouping, and the JSON records the rule and the symbol that put
-two hunks into one step. The model only orders, explains and reviews the steps.
+two hunks into one step. The agent only orders, explains and reviews the steps.
 [How it works, in plain words](docs/how-it-works.md).
 
-## Install the plugin
+## Install
 
-The plugin carries the same skill as the extension. The skill now writes its review into review files that the
-extension shows, so install the extension ([below](#the-vs-code-extension)); the plugin route is kept for now.
+The extension is not on the Marketplace; install it from a VSIX:
 
-**VS Code (Agents window or Chat):** click a badge above, or open
-`vscode://chat-plugin/install?source=odzeli%2Fimmersive-code-review&plugin=immersive-code-review`.
-VS Code asks you to confirm adding the `immersive-code-review` marketplace and installing the plugin.
-Alternatively, run **Chat: Install Plugin from Source** and enter `https://github.com/odzeli/immersive-code-review`.
+1. Get `immersive-code-review.vsix`: download the `immersive-code-review-vsix` artifact of the latest run of the
+   [build workflow](https://github.com/odzeli/immersive-code-review/actions/workflows/build.yml), or build it from a
+   clone with `pwsh ./build.ps1 -Package` (see [Develop](#develop)).
+2. `code --install-extension immersive-code-review.vsix` (`code-insiders` for Insiders), or **Extensions: Install from
+   VSIX…** in VS Code.
 
-**GitHub Copilot CLI:**
-
-```shell
-copilot plugin marketplace add odzeli/immersive-code-review
-copilot plugin install immersive-code-review@immersive-code-review
-```
+One install brings everything: the extension contributes the skill to the chat (`contributes.chatSkills`), and the
+skill's `tool/` folder holds the `cluster-changes` binaries, the TypeScript analyzer and the utility's docs.
 
 **Requirements** on the machine that runs the agent:
 
-- .NET SDK 10 or newer and git;
-- Node.js 18+ for TypeScript files;
-- for Azure DevOps PRs, the [Azure DevOps MCP server](https://github.com/microsoft/azure-devops-mcp);
-  for GitHub PRs, the [GitHub CLI](https://cli.github.com/) signed in to the repository's host.
+- GitHub Copilot Chat in **agent** mode;
+- git; the .NET 10 runtime or newer; Node.js 18+ for TypeScript changes (`review_start` checks them and says what to
+  install);
+- for reading Azure DevOps PRs, the [Azure DevOps MCP server](https://github.com/microsoft/azure-devops-mcp);
+  for GitHub PRs, the [GitHub CLI](https://cli.github.com/) signed in to the repository's host;
+- for syncing PR threads, a Microsoft (Azure DevOps) or GitHub account signed in to VS Code, or an Azure DevOps
+  personal access token set with **Immersive Review: Set Azure DevOps Personal Access Token**.
 
-**Use it:** give the agent a PR link, e.g. *"walk me through https://github.com/owner/repo/pull/42 step by step"*.
-It finds or prepares a local clone on the PR branch, runs the utility, shows the plan and the first step, and waits.
-Say *"next"* to continue, ask questions in between, or comment on the lines in the diff.
+The Chat view in agent mode is where the tools are known to reach the agent; the manifest also opts in to the Agents
+window (`capabilities.agentsWindow`). The skill works only through the extension's `review_*` tools: when they do not
+reach the agent, it stops with a failure report instead of writing the review files itself.
 
-## The VS Code extension
+## Use
 
-One install brings everything: the extension contributes the `immersive-code-review` skill to the chat
-(`contributes.chatSkills`), and the skill's `tool/` folder with the `cluster-changes` binaries and the TypeScript
-analyzer. The agent runs the utility, plans the steps and writes the explanations; the extension shows them.
+Open the clone and ask the agent in the chat, for example *"walk me through https://github.com/owner/repo/pull/42 step
+by step"*, or name a branch and its target: *"walk me through feature/refunds against main"*.
 
-- **Immersive Code Review** in the Source Control side bar lists the review steps with their files, and **All changes**. A click
-  opens the diff of the whole file: the merge-base version on the left, the working file on the right.
+The agent finds or prepares a local working copy on the PR branch, runs the utility, plans the steps, starts the
+review, shows the first step and waits. Say *"next"* (or press **Ask Agent for Next Step**) to continue, ask questions
+in between, or comment on the lines in the diff.
+
+A review request starts a new review. When one already exists for the PR or branch, the agent shows when it was
+created and last changed, whether it reviewed the current head, and its progress and comments (`review_find`), then
+asks whether to continue it or start a new one; a new one archives the old files to `<git dir>/immersive-review-archive/`.
+
+## What the extension shows
+
+- **Immersive Code Review** in the Source Control side bar lists the review steps with their files, and **All
+  changes**. A click opens the diff of the whole file: the merge-base version on the left, the working file on the
+  right.
 - **Links in chat open the diff.** A changed file opened as a plain tab (a `File.cs:42` link in the agent's answer)
   is replaced by the review diff at that line.
 - **The agent's comments live in the diff**; the current step's comments are expanded, other steps folded.
@@ -65,6 +73,10 @@ analyzer. The agent runs the utility, plans the steps and writes the explanation
 - **Pull request threads sync** with Azure DevOps and GitHub (REST APIs, VS Code sign-in or an Azure DevOps PAT).
   Publishing is blocked when the PR head moved past the reviewed head. Without a PR (a branch against its target),
   PR comments stay as drafts until the PR exists.
+- **Warnings** in the view: the clone is not at the head commit, reviewed files have uncommitted changes, the PR
+  moved, a review file is invalid.
+
+Settings and commands: [extension README](src/vscode-extension/README.md).
 
 **Review files are the source of truth.** A review lives in `<git dir>/immersive-review/<id>/` of the reviewed clone,
 so it never reaches a commit:
@@ -77,25 +89,13 @@ so it never reaches a commit:
 
 Each file has a JSON Schema in [`src/vscode-extension/schemas`](src/vscode-extension/schemas). The extension
 validates the files on load, shows schema errors when you edit them in VS Code, rejects unknown versions, and watches
-the folder. The agent acts on the review only through the `review_*` agent tools, thin wrappers over these files; when
-the tools do not reach the agent, the skill stops with a failure report instead of writing the files itself.
-
-A review request starts a new review. When one already exists for the PR or branch, the agent shows when it was
-created and last changed, whether it reviewed the current head, and its progress and comments (`review_find`), then
-asks whether to continue it or start a new one; a new one archives the old files to `<git dir>/immersive-review-archive/`.
-
-**Requirements:** git; the .NET 10 runtime or newer; Node.js 18+ for TypeScript changes (`review_start` checks them
-and says what to install). For reading Azure DevOps PRs, the Azure DevOps MCP server; for GitHub, the GitHub CLI.
-
-**Install:** build the VSIX (`pwsh ./build-plugin.ps1 -Extension`, or download the `immersive-code-review-vsix`
-artifact of the plugin workflow), then `code --install-extension src/vscode-extension/dist/immersive-code-review.vsix`
-(`code-insiders` for Insiders). The Chat view in agent mode is where the tools are known to reach the agent; the
-manifest also opts in to the Agents window (`capabilities.agentsWindow`). See the
-[extension README](src/vscode-extension/README.md) for settings and commands.
+the folder. The agent changes the review only through the `review_*` tools, thin wrappers over these files.
 
 ## The utility
 
-Requirements: .NET SDK 10, git; Node.js 18+ for TypeScript.
+The extension ships the utility; to build or run it from a clone you need the .NET SDK 10, git and Node.js 18+
+(`dotnet build` also builds the TypeScript analyzer with npm). Running it needs the .NET 10 runtime or newer, and
+Node.js 18+ only for TypeScript files.
 
 ```shell
 dotnet build                      # also builds src/ts-analyzer (npm ci + esbuild)
@@ -115,7 +115,7 @@ cluster-changes --repo . --base <sha|branch> --head <sha|branch>
 | Option | Meaning |
 | --- | --- |
 | `--repo <path>` | Repository (default: current folder) |
-| `--base <rev>` | What to compare against (target branch or commit). The diff starts at `merge-base(base, head)` |
+| `--base <rev>` | Required. What to compare against (target branch or commit). The diff starts at `merge-base(base, head)` |
 | `--head <rev>` | PR branch or commit (default: `HEAD`) |
 | `--no-merge-base` | Compare against `--base` directly, without merge-base |
 | `--after-only` | Strict paper mode: definitions and uses come from the new version only |
@@ -125,12 +125,14 @@ cluster-changes --repo . --base <sha|branch> --head <sha|branch>
 | `--languages csharp,typescript` | Languages to analyze |
 | `--exclude <glob>` | Extra exclusion filter (repeatable) |
 | `--no-default-excludes` | Keep generated code |
-| `--exclude-tests` | Remove test files from the steps **and from the analysis** (`*Tests.cs`, `*Test.cs`, `tests/`, `*.Tests/`, `*.spec.ts`, `*.test.ts`, `__tests__/`, `__mocks__/`; case-sensitive) |
+| `--exclude-tests` | Remove test files from the steps **and from the analysis**: `*Tests.cs`, `*Test.cs`, `*.spec.ts(x)`, `*.test.ts(x)` and everything under `tests/`, `Tests/`, `test/`, `Test/`, `*.Tests/`, `*.Test/`, `*.UnitTests/`, `*.IntegrationTests/`, `__tests__/`, `__mocks__/` (case-sensitive) |
 | `--group-non-code-by-file` | Extension: hunks of one non-code file form one step |
 | `--no-layers` | Omit reading layers (`layers`) from the steps |
+| `--output <file>` | Write the JSON to a file instead of stdout |
 | `--verbose` | Add `defs`/`uses`/`importOnlyUses` of every hunk to the JSON |
 | `--keep-worktrees` | Keep the temporary worktrees (for debugging) |
 | `--node <path>` | Path to Node.js |
+| `-h`, `--help` | Show the usage |
 
 Exit codes: `0` success, `1` argument error, `2` runtime error. Progress goes to stderr, JSON to stdout or `--output`.
 
@@ -138,7 +140,11 @@ Exit codes: `0` success, `1` argument error, `2` runtime error. Progress goes to
 
 ```jsonc
 {
+  "tool": "cluster-changes", "version": "0.1.0", "algorithm": "ClusterChanges (Barnett, Bird, Brunet, Lahiri, ICSE 2015)",
+  "repo": "/path/to/repo", "base": "origin/main", "head": "feature/my-pr",   // as given on the command line
   "baseCommit": "<merge-base sha>", "headCommit": "<sha>",
+  "options": { "mergeBase": true, "afterOnly": false, "compilation": "synthetic", "groupNonCodeByFile": false,
+               "layers": true, "excludeTests": false, "languages": ["csharp", "typescript"], "excludes": ["*.g.cs", "…"] },
   "summary": { "files": 7, "hunks": 11, "regions": 12, "steps": 7, "nonTrivialSteps": 3, "trivialSteps": 4 },
   "steps": [
     {
@@ -183,7 +189,7 @@ C# symbol keys are `DocumentationCommentId` (`T:`, `M:`, `F:`, `P:`, `E:`); loca
 e.g. `src/app/models/order.ts#OrderDto.currency`.
 
 Step order: non-trivial, then trivial, then non-code; by diff position within each group. Inside a large step,
-`layers` give the reading order. Domain ordering and the explanations are the plugin's job.
+`layers` give the reading order. Domain ordering and the explanations are the skill's job.
 
 ## How the algorithm is implemented (section III of the paper)
 
@@ -233,7 +239,7 @@ Unresolved code therefore loses links but never creates false ones.
 - Files without symbols: `.csproj`, `appsettings.json`, SQL, Angular HTML templates.
 - DI registration by strings or reflection, configuration, dynamic dependencies.
 
-By design, the model in the plugin adds these links on top of the deterministic steps.
+By design, the agent following the skill adds these links on top of the deterministic steps.
 
 ## C# compilation modes
 
@@ -251,12 +257,16 @@ src/ClusterChanges/
   TypeScript/   bridge to the Node analyzer
   Core/         regions, the three rules, union-find, classification, link strength, layers
   Cli/          orchestration, path filter (generated code, tests)
+  Model/        changes, diff regions, per-line facts (the analyzer contract)
   Output/       JSON model
 src/ts-analyzer/  TypeScript Compiler API (typescript 6.x; 7.x has no JS API), bundled by esbuild into one file
-src/vscode-extension/  the VS Code extension: review tree, diffs, comments, PR sync, review_* agent tools
-plugin/           the Copilot plugin; tool/ holds the published utility (cluster-changes/ and ts-analyzer/)
+src/vscode-extension/  the VS Code extension
+  src/          review tree, diffs, comments, PR sync (pr/), review_* agent tools; src/core/ has no VS Code dependency
+  skills/immersive-code-review/  SKILL.md; tool/ is build output: the published utility (cluster-changes/, ts-analyzer/)
+  schemas/      JSON Schemas of the review files
 docs/how-it-works.md  how it all works, in plain words
 tests/ClusterChanges.Tests/  unit tests of the core and end-to-end tests on temporary git repositories
+build.ps1         publishes the utility into the skill's tool/ and, with -Package, builds the VSIX
 ```
 
 The analyzer contract is per-line facts ([Facts.cs](src/ClusterChanges/Model/Facts.cs)): container, enclosing method,
@@ -267,23 +277,21 @@ Other tools can call `analyze()` from `src/ts-analyzer` directly.
 ## Develop
 
 ```shell
-dotnet test                       # the TypeScript end-to-end test is skipped without Node.js
-pwsh ./build-plugin.ps1           # publish the utility into plugin/skills/immersive-code-review/tool/
-pwsh ./build-plugin.ps1 -Install  # also register this clone as a local marketplace and install the plugin from it
-pwsh ./build-plugin.ps1 -Extension  # also test and package the VS Code extension (VSIX with the skill and the utility)
+dotnet test                 # the TypeScript end-to-end test is skipped without Node.js
+pwsh ./build.ps1            # publish the utility into src/vscode-extension/skills/immersive-code-review/tool/
+pwsh ./build.ps1 -Package   # also test the extension and package src/vscode-extension/dist/immersive-code-review.vsix
 ```
 
-Extension development: `npm install`, then `npm test` (unit tests of `src/core` and the schemas) and `npm run watch`
-in `src/vscode-extension`; `npm run copy-skill` copies the skill from `plugin/` into the extension (edit the skill
-only in `plugin/`). Press F5 with that folder open to start an Extension Development Host.
+Extension development, in `src/vscode-extension`: `npm install`, then `npm test` (unit tests of `src/core` and the
+schemas) and `npm run watch`. Run `./build.ps1` once first: the skill needs its `tool/` folder. Press F5 with that
+folder open to start an Extension Development Host; it loads the skill from `skills/`, so edits to `SKILL.md` apply
+from the next chat session. `npm run package` builds the VSIX from what is there and fails when `tool/` is missing.
 
-A plugin installed from a local marketplace is loaded live from `plugin/`, so edits to `SKILL.md` and rebuilds apply
-from the next session. On every push to `main` that touches the utility, the
-[plugin workflow](.github/workflows/plugin.yml) rebuilds `tool/` and commits it, because installs from GitHub take
-the plugin exactly as it is in the repository. To release, bump `version` in
-[plugin.json](plugin/plugin.json) and [marketplace.json](.github/plugin/marketplace.json).
+The [build workflow](.github/workflows/build.yml) runs the tests and packages the VSIX on every push to `main` and on
+pull requests; the VSIX is the `immersive-code-review-vsix` artifact of the run. The extension's version is `version`
+in [package.json](src/vscode-extension/package.json).
 
 ## License
 
-[MIT](LICENSE). The published utility bundles third-party components; see
+[MIT](LICENSE). The utility shipped in the extension bundles third-party components; see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

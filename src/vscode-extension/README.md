@@ -26,7 +26,7 @@ Start a review in the Chat view in agent mode: *"walk me through &lt;PR link&gt;
 ## Quick start
 
 1. **Check the tools:** git, the .NET 10 runtime, Node.js 18+ (TypeScript changes only), GitHub Copilot Chat in
-   **agent** mode.
+   **agent** mode; for a pull request, the Azure DevOps MCP server or the GitHub CLI (see [Requirements](#requirements)).
 2. **Start:** open the clone, then in the chat ask *"walk me through this PR &lt;link&gt; step by step"*, or name a
    branch and its target: *"walk me through feature/refunds against main"*.
 3. **Read:** **Immersive Code Review** in the Source Control side bar lists the steps; click a file for its diff.
@@ -65,9 +65,12 @@ run **Copy Pending Comments for Agent** and paste.
 
 - GitHub Copilot Chat in agent mode.
 - git; the .NET 10 runtime or newer; Node.js 18+ for TypeScript changes. The agent's `review_start` checks them.
-- Azure DevOps: Microsoft sign-in in VS Code, or a personal access token with *Code (read & write)* set with
+- Reading a pull request (not needed for a branch against its target): the
+  [Azure DevOps MCP server](https://github.com/microsoft/azure-devops-mcp) for Azure DevOps, the
+  [GitHub CLI](https://cli.github.com/) signed in to the repository's host for GitHub.
+- Azure DevOps thread sync: Microsoft sign-in in VS Code, or a personal access token with *Code (read & write)* set with
   **Immersive Review: Set Azure DevOps Personal Access Token**.
-- GitHub: GitHub sign-in in VS Code.
+- GitHub thread sync: GitHub sign-in in VS Code.
 
 ## Settings
 

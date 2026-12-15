@@ -1,0 +1,37 @@
+name: build
+
+# Tests the utility and the VS Code extension and packages the extension. The VSIX carries the skill with the
+# freshly published utility in its tool/ folder and is uploaded as a build artifact.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test the utility
+        run: dotnet test
+
+      - name: Publish the utility into the skill, test and package the extension
+        shell: pwsh
+        run: ./build.ps1 -Package
+
+      - name: Upload the VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: immersive-code-review-vsix
+          path: src/vscode-extension/dist/immersive-code-review.vsix

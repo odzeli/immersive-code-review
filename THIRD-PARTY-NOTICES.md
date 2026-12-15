@@ -1,6 +1,7 @@
 # Third-party notices
 
-The published utility in `plugin/skills/immersive-code-review/tool/` redistributes the components below.
+The utility the Immersive Code Review extension ships in `skills/immersive-code-review/tool/` redistributes the
+components below.
 Each is used under its own license; their copyright notices are kept here.
 
 | Component | Files in `tool/` | License | Source |
