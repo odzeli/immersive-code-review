@@ -79,13 +79,13 @@ public class DiffParserTests
     }
 
     [Theory]
-    [InlineData("shop-api/sources/tests/Shop.Logic.Tests/Import/ImportOrderTests.cs", true)]
+    [InlineData("backend/tests/Shop.Core.Tests/Orders/PlaceOrderTests.cs", true)]
     [InlineData("src/Orders.UnitTests/Fixtures/Builder.cs", true)]
     [InlineData("src/Api/OrderServiceTest.cs", true)]
-    [InlineData("client/src/app/shared/order-address.spec.ts", true)]
+    [InlineData("client/src/app/cart/cart-total.spec.ts", true)]
     [InlineData("client/src/app/__mocks__/http.ts", true)]
     [InlineData("src/Api/OrderService.cs", false)]
-    [InlineData("client/src/app/shared/order-address.ts", false)]
+    [InlineData("client/src/app/cart/cart-total.ts", false)]
     [InlineData("src/Api/Contest.cs", false)]
     public void Test_patterns_match_test_code_only(string path, bool isTest)
     {

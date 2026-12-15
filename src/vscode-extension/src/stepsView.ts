@@ -1,5 +1,5 @@
 /*
- * Decision rationale: The PR Review tree
+ * Decision rationale: The Immersive Code Review tree
  *
  * What: The tree in the Source Control side bar: the review header, the presented steps with their files, and
  * "All changes" with every changed file, like the Git changes list. The tree follows the active editor: when a
@@ -44,7 +44,7 @@ const statusLetter: Record<ChangedFile['status'], string> = {
     typeChanged: 'T',
 };
 
-/** The PR Review view: the tree and its following of the active editor. */
+/** The Immersive Code Review view: the tree and its following of the active editor. */
 export class StepsView implements vscode.Disposable {
     private readonly provider: StepsTreeProvider;
     private readonly view: vscode.TreeView<Node>;

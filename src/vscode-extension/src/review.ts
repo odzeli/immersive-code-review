@@ -21,7 +21,12 @@
  *   - Network operations (sync, publish, resolve on the host) run one at a time; before publishing, the PR's
  *     current head is compared with the reviewed head, and a moved head blocks the publication.
  *   - Reviews are discovered in the git dirs of the workspace folders: any file change in a review folder retries
- *     opening it, so a review an agent writes by hand, in any order, opens once it is complete.
+ *     opening it, so a review an agent writes by hand, in any order, opens once it is complete. At startup, when no
+ *     remembered review opens, the most recently changed review folder of the workspace opens.
+ *   - review_start never takes over an existing review of the same pull request or branch silently: the agent passes
+ *     the user's choice, "continue" (keep comments, plan and step; remap lines to a new head) or "new" (the old files
+ *     move to <git dir>/immersive-review-archive/, which no watcher sees). review_find describes the existing review
+ *     (created, last changed, reviewed head against the current one) so the user can choose.
  *
  * Consequences:
  *   - The right side of every diff is the working file; a clone that is not at the head commit or has uncommitted
@@ -33,6 +38,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { checkTools } from './core/environment';
+import { ExistingReview, describeExistingReview } from './core/existingReview';
 import { ChangedFile, DiffHunk, parseNameStatus, parsePorcelainPaths, parseZeroContextHunks } from './core/gitParsing';
 import { PullRequestRef, describePullRequest, parsePullRequestUrl } from './core/prUrl';
 import { PlanItem, PresentedStep, Report, buildPresentedSteps } from './core/report';
@@ -87,6 +93,17 @@ export interface StartInput {
     stepsFile: string;
     prUrl?: string;
     plan?: PlanItem[];
+    /** Required when a review of this pull request or branch exists: the user's choice. */
+    existing?: 'continue' | 'new';
+}
+
+export interface FindInput {
+    repo: string;
+    prUrl?: string;
+    /** Without a pull request: the --head value given to the utility. */
+    branch?: string;
+    /** The head commit about to be reviewed, to tell how current the existing review is. */
+    head?: string;
 }
 
 export class ReviewManager implements vscode.Disposable {
@@ -201,9 +218,17 @@ export class ReviewManager implements vscode.Disposable {
         const repoRoot = path.normalize((await runGit(input.repo, ['rev-parse', '--show-toplevel'])).trim());
         const gitDir = (await runGit(repoRoot, ['rev-parse', '--absolute-git-dir'])).trim();
         const pr = input.prUrl ? parsePullRequestUrl(input.prUrl) : undefined;
-        const folder = path.join(gitDir, 'immersive-review', reviewId(pr, report.head));
+        const id = reviewId(pr, report.head);
+        const folder = path.join(gitDir, 'immersive-review', id);
+        if (fs.existsSync(path.join(folder, reviewFileName)) && !input.existing) {
+            throw new Error(`A review of this ${pr ? 'pull request' : 'branch'} already exists in ${folder}. Call review_find, show the user when it was created and how current it is, ask whether to continue it or start a new one, then call review_start with existing "continue" or "new".`);
+        }
 
         await this.serial(async () => {
+            if (input.existing === 'new' && fs.existsSync(path.join(folder, reviewFileName))) {
+                const archive = await this.archive(gitDir, id, folder);
+                notes.push(`The previous review was archived to ${archive}.`);
+            }
             await fs.promises.mkdir(folder, { recursive: true });
             const previousReview = tryParse(() => parseReviewFile(this.readText(folder, reviewFileName) ?? ''));
             const previousReport = tryParse(() => parseClusterChangesFile(this.readText(folder, clusterChangesFileName) ?? ''));
@@ -216,10 +241,12 @@ export class ReviewManager implements vscode.Disposable {
             if (this.readText(folder, commentsFileName) === undefined) {
                 this.writeText(folder, commentsFileName, serializeFile({ version: supportedVersion, threads: [] }));
             }
+            const createdAt = previousReview ? previousReview.createdAt : new Date().toISOString();
             const reviewFile: ReviewFile = {
                 version: supportedVersion,
                 repo: repoRoot,
                 ...(pr ? { prUrl: pr.url } : {}),
+                ...(createdAt ? { createdAt } : {}),
                 plan: input.plan ?? previousReview?.plan ?? [],
                 ...(sameHead && previousReview?.currentStep ? { currentStep: previousReview.currentStep } : {}),
             };
@@ -238,7 +265,7 @@ export class ReviewManager implements vscode.Disposable {
         }
         const review = this.review!;
         const lines = [
-            `Review ${review.id} started in the PR Review view: ${review.steps.length} presented steps, ${review.changedFiles.length} changed files.`,
+            `Review ${review.id} started in the Immersive Code Review view: ${review.steps.length} presented steps, ${review.changedFiles.length} changed files.`,
             `Review files: ${folder}`,
             pr ? `Pull request: ${describePullRequest(pr)} (${pr.url}).` : 'No pull request: comments for the PR are kept as drafts.',
             ...this.warnings(),
@@ -249,6 +276,88 @@ export class ReviewManager implements vscode.Disposable {
             lines.push(`${pending.length} user comment(s) still wait for you: call review_listComments with pendingOnly.`);
         }
         return lines.join('\n');
+    }
+
+    /** Describes the review of this pull request or branch, when one exists, for the user's continue-or-new choice. */
+    async find(input: FindInput): Promise<string> {
+        const repoRoot = path.normalize((await runGit(input.repo, ['rev-parse', '--show-toplevel'])).trim());
+        const gitDir = (await runGit(repoRoot, ['rev-parse', '--absolute-git-dir'])).trim();
+        const pr = input.prUrl ? parsePullRequestUrl(input.prUrl) : undefined;
+        if (!pr && !input.branch) {
+            throw new Error('Pass prUrl, or branch (the --head value given to the utility) when there is no pull request.');
+        }
+        const id = reviewId(pr, input.branch ?? '');
+        const folder = path.join(gitDir, 'immersive-review', id);
+        if (!fs.existsSync(path.join(folder, reviewFileName))) {
+            return `No review exists for this ${pr ? 'pull request' : 'branch'} (${folder}). Call review_start without "existing" to start a new one.`;
+        }
+        return describeExistingReview(await this.inspect(repoRoot, id, folder, input.head), new Date());
+    }
+
+    private async inspect(repoRoot: string, id: string, folder: string, currentHead: string | undefined): Promise<ExistingReview> {
+        const errors: string[] = [];
+        const read = <T>(name: string, parse: (text: string) => T): T | undefined => {
+            try {
+                return parse(this.readText(folder, name) ?? '');
+            } catch (error) {
+                errors.push(errorMessage(error));
+                return undefined;
+            }
+        };
+        const reviewFile = read(reviewFileName, parseReviewFile);
+        const report = read(clusterChangesFileName, parseClusterChangesFile);
+        const threads = this.readText(folder, commentsFileName) === undefined ? [] : read(commentsFileName, parseCommentsFile)?.threads ?? [];
+        const times = reviewFileNames.map(name => path.join(folder, name)).filter(file => fs.existsSync(file)).map(file => fs.statSync(file).mtimeMs);
+
+        const reviewedHead = report?.headCommit;
+        let commitsSince: number | undefined;
+        if (reviewedHead && currentHead) {
+            const mergeBase = (await runGit(repoRoot, ['merge-base', reviewedHead, currentHead], true)).trim();
+            if (mergeBase && mergeBase === reviewedHead) {
+                const count = Number((await runGit(repoRoot, ['rev-list', '--count', `${reviewedHead}..${currentHead}`], true)).trim());
+                commitsSince = Number.isFinite(count) ? count : undefined;
+            }
+        }
+        let stepTitles: string[] = [];
+        if (reviewFile && report) {
+            try {
+                stepTitles = buildPresentedSteps(report, reviewFile.plan).map(s => s.title);
+            } catch (error) {
+                errors.push(errorMessage(error));
+            }
+        }
+        return {
+            id,
+            folder,
+            createdAt: reviewFile?.createdAt,
+            folderCreatedAt: fs.statSync(folder).birthtime.toISOString(),
+            lastChangedAt: new Date(Math.max(...times)).toISOString(),
+            prUrl: reviewFile?.prUrl,
+            reviewedHead,
+            currentHead,
+            commitsSince,
+            stepTitles,
+            currentStep: reviewFile?.currentStep,
+            threads,
+            shownInView: this.isActive(folder),
+            error: errors.length > 0 ? errors.join(' ') : undefined,
+        };
+    }
+
+    /** Moves the files of a review folder to <git dir>/immersive-review-archive/, outside the folders the extension watches. */
+    private async archive(gitDir: string, id: string, folder: string): Promise<string> {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const target = path.join(gitDir, 'immersive-review-archive', `${id}-${stamp}`);
+        await fs.promises.cp(folder, target, { recursive: true });
+        for (const name of reviewFileNames) {
+            await fs.promises.rm(path.join(folder, name), { force: true });
+            this.lastWritten.delete(path.join(folder, name));
+        }
+        if (this.isActive(folder)) {
+            // Results of the old review's publications must not land on threads of the new one.
+            this.unsavedPublications.clear();
+        }
+        return target;
     }
 
     async end(): Promise<void> {
@@ -811,6 +920,7 @@ export class ReviewManager implements vscode.Disposable {
     private async discover(): Promise<void> {
         this.discoveryWatchers.forEach(w => w.dispose());
         this.discoveryWatchers = [];
+        const existing: { folder: string; changed: number }[] = [];
         for (const workspaceFolder of vscode.workspace.workspaceFolders ?? []) {
             if (workspaceFolder.uri.scheme !== 'file') {
                 continue;
@@ -825,6 +935,12 @@ export class ReviewManager implements vscode.Disposable {
             watcher.onDidCreate(onReviewFile);
             watcher.onDidChange(onReviewFile);
             this.discoveryWatchers.push(watcher);
+            existing.push(...existingReviewFolders(path.join(gitDir, 'immersive-review')));
+        }
+        // A review written before this window started (or whose remembered folder was lost) opens without a file change.
+        const latest = existing.sort((a, b) => b.changed - a.changed)[0];
+        if (!this.review && latest) {
+            this.onDiscovered(latest.folder);
         }
     }
 
@@ -952,6 +1068,25 @@ function tryParse<T>(parse: () => T): T | undefined {
 
 function prefix(): string {
     return vscode.workspace.getConfiguration('immersiveReview').get<string>('prCommentPrefix') || 'PR:';
+}
+
+/** Review folders under `<git dir>/immersive-review` that have both files needed to open, with the time review.json changed. */
+function existingReviewFolders(root: string): { folder: string; changed: number }[] {
+    let names: string[];
+    try {
+        names = fs.readdirSync(root);
+    } catch {
+        return [];
+    }
+    return names.flatMap(name => {
+        const folder = path.join(root, name);
+        try {
+            const changed = fs.statSync(path.join(folder, reviewFileName)).mtimeMs;
+            return fs.existsSync(path.join(folder, clusterChangesFileName)) ? [{ folder, changed }] : [];
+        } catch {
+            return [];
+        }
+    });
 }
 
 export function errorMessage(error: unknown): string {

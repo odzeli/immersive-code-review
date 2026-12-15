@@ -1,18 +1,17 @@
 /*
  * Decision rationale: Agent tools of the review
  *
- * What: Registers the review_* language model tools the immersive-code-review skill calls: start a review,
- * show a step, add explanation comments, read, answer, resolve and publish threads.
+ * What: Registers the review_* language model tools the immersive-code-review skill calls: find an existing review,
+ * start a review, show a step, add explanation comments, read, answer, resolve and publish threads.
  *
- * Why: Calling a tool is easier and safer for the agent than editing the review files by hand, and a tool
- * result can carry warnings and errors back to the agent.
+ * Why: The tools are the skill's only way to act on the review, so every run takes the same path, and a tool
+ * result carries warnings and errors back to the agent, which reports them to the user.
  *
- * Decision: Thin wrappers over ReviewManager, which writes the same review files an agent without the tools
- * writes by hand; so both paths behave the same. Errors are returned as text instead of thrown, which keeps
- * the agent's turn going.
+ * Decision: Thin wrappers over ReviewManager, which writes the review files. Errors are returned as text
+ * starting with "Error:" instead of thrown, which keeps the agent's turn going so it can report them.
  *
  * Consequences:
- *   - The tools exist only where VS Code runs this extension's tools for the chat agent; elsewhere the skill edits the files.
+ *   - The tools exist only where VS Code runs this extension's tools for the chat agent; elsewhere the skill stops with a failure report.
  */
 
 import * as vscode from 'vscode';
@@ -22,7 +21,8 @@ import { Side } from './core/threads';
 import { DiffOpener } from './diffs';
 import { ReviewManager, errorMessage } from './review';
 
-interface StartInput { repo: string; stepsFile: string; prUrl?: string; plan?: PlanItem[] }
+interface StartInput { repo: string; stepsFile: string; prUrl?: string; plan?: PlanItem[]; existing?: 'continue' | 'new' }
+interface FindInput { repo: string; prUrl?: string; branch?: string; head?: string }
 interface ShowStepInput { step: number }
 interface AddCommentInput { file: string; startLine: number; endLine: number; side?: Side; step?: number; text: string }
 interface ListInput { threadIds?: string[]; pendingOnly?: boolean; includeResolved?: boolean }
@@ -32,6 +32,7 @@ interface PublishInput { threadId?: string; text: string; file?: string; startLi
 
 export function registerTools(reviews: ReviewManager, diffs: DiffOpener): vscode.Disposable[] {
     return [
+        tool<FindInput>('review_find', 'Looking for an existing review', async input => reviews.find(input)),
         tool<StartInput>('review_start', 'Starting the review', async input => reviews.start(input)),
         tool<ShowStepInput>('review_showStep', 'Opening the step diff', async input => {
             const step = reviews.setCurrentStep(input.step);

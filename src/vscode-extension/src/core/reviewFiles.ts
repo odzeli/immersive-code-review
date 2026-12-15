@@ -34,6 +34,7 @@ export interface ReviewFile {
     version: 1;
     repo: string;
     prUrl?: string;
+    createdAt?: string;
     plan: PlanItem[];
     currentStep?: number;
 }

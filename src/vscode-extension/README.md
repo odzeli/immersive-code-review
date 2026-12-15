@@ -6,11 +6,11 @@ The extension brings the `immersive-code-review` skill to the chat. The skill sp
 the deterministic `cluster-changes` utility (shipped inside the extension) and explains each step. The extension is
 where you read the result:
 
-- **PR Review** in the Source Control side bar: the review steps with their files, and **All changes** with every
+- **Immersive Code Review** in the Source Control side bar: the review steps with their files, and **All changes** with every
   changed file. A file touched by several steps appears under each of them. A click opens the diff of the whole file:
   the merge-base version on the left, the working file on the right.
 - **Links in chat open the diff.** When the agent links `OrderService.cs:169`, the file opens as the review diff at
-  that line, and **PR Review** selects the file under its step. **Open File Without Diff** opens the plain file.
+  that line, and **Immersive Code Review** selects the file under its step. **Open File Without Diff** opens the plain file.
 - **Comments live in the diff.** The agent's explanations of the current step are expanded; other steps are folded.
 - **Every comment you write goes to the agent.** A comment without a prefix is a local discussion: the agent answers
   in chat and in the thread. A comment that starts with `PR:` is for the pull request: the agent polishes it and the
@@ -29,7 +29,7 @@ Start a review in the Chat view in agent mode: *"walk me through &lt;PR link&gt;
    **agent** mode.
 2. **Start:** open the clone, then in the chat ask *"walk me through this PR &lt;link&gt; step by step"*, or name a
    branch and its target: *"walk me through feature/refunds against main"*.
-3. **Read:** **PR Review** in the Source Control side bar lists the steps; click a file for its diff.
+3. **Read:** **Immersive Code Review** in the Source Control side bar lists the steps; click a file for its diff.
 4. **Comment** in the diff: plain text is a discussion with the agent, `PR:` publishes to the pull request, and a
    discussion has **Publish to PR**.
 5. **Continue:** say *"next"* or press **Ask Agent for Next Step**.
@@ -45,14 +45,18 @@ commit), and these files are the source of truth:
 
 | File | Content | Schema |
 | --- | --- | --- |
-| `review.json` | version, clone, pull request URL, presented-step plan, current step | `schemas/review.schema.json` |
+| `review.json` | version, clone, pull request URL, creation time, presented-step plan, current step | `schemas/review.schema.json` |
 | `cluster-changes.json` | the utility's output, unchanged | `schemas/cluster-changes.schema.json` |
 | `comments.json` | every thread: explanations, discussions, PR drafts with publication requests, mirrored PR threads | `schemas/comments.schema.json` |
 
 The extension validates them on load and when you edit them (`jsonValidation`), rejects unknown versions, and watches
-the folder: an edit shows in the view and the diff right away. The agent's `review_*` tools write the same files, so
-an agent that does not see the tools (the Agents window, a CLI) can write the files itself. A review written in the
-git dir of a workspace folder opens by itself; **Open Review Folder…** opens any other.
+the folder: an edit shows in the view and the diff right away. The agent acts on the review only through the
+`review_*` tools; when the tools do not reach the agent, the skill stops and reports that instead of writing the files
+itself. A review in the git dir of a workspace folder opens by itself; **Open Review Folder…** opens any other.
+
+A review request starts a new review. When one already exists for the pull request or branch, the agent shows when it
+was created and last changed, whether it reviewed the current head, and its progress and comments (`review_find`), then
+asks whether to continue it or start a new one. A new one moves the old files to `<git dir>/immersive-review-archive/`.
 
 When a comment cannot reach the chat, it waits in `comments.json` as pending: ask the agent to check the comments, or
 run **Copy Pending Comments for Agent** and paste.

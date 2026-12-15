@@ -11,6 +11,7 @@
     "version": { "const": 1, "description": "Format version. The extension rejects versions it does not know." },
     "repo": { "type": "string", "minLength": 1, "description": "Absolute path of the clone or worktree checked out at the head commit." },
     "prUrl": { "type": "string", "pattern": "^https?://", "description": "Azure DevOps or GitHub pull request URL. Absent while no pull request exists." },
+    "createdAt": { "type": "string", "minLength": 1, "description": "ISO 8601 time when review_start created this review. Kept when the review is continued; absent in reviews created before it was recorded." },
     "plan": {
       "type": "array",
       "description": "Presented steps in presentation order; each merges one or more cluster-changes steps. Empty: the utility steps one to one.",

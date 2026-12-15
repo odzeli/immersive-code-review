@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatAgentMessage } from '../core/agentMessage';
 import { dotnetRuntimeMajor, nodeMajor } from '../core/environment';
+import { ExistingReview, describeExistingReview } from '../core/existingReview';
 import { mapLine, parseNameStatus, parsePorcelainPaths, parseZeroContextHunks } from '../core/gitParsing';
 import { adoCreateThreadBody, adoThreadsToRemote, githubCreateCommentBody, githubThreadsToRemote } from '../core/prMapping';
 import { parsePullRequestUrl } from '../core/prUrl';
@@ -279,7 +280,6 @@ test('presented steps follow the plan, order files by layers and keep unplanned 
     assert.deepEqual(unplanned.map(s => s.utilitySteps), [[1], [2], [3]]);
 });
 
-test('review.json: a valid file loads; an unknown version and unknown fields are rejected with a clear message', () => {
 test('an active diff is shown under the current step when it has the file, else under the first step with it', () => {
     const step = (n: number, ...files: string[]) => ({ number: n, title: `s${n}`, utilitySteps: [n], files: files.map(p => ({ path: p, hunks: [] })) });
     const steps = [step(1, 'a.cs'), step(2, 'b.cs', 'a.cs'), step(3, 'a.cs')];
@@ -291,6 +291,7 @@ test('an active diff is shown under the current step when it has the file, else 
     assert.equal(stepOfFile(steps, undefined, 'a.cs')?.number, 1);
 });
 
+test('review.json: a valid file loads; an unknown version and unknown fields are rejected with a clear message', () => {
     const valid = { version: 1, repo: 'C:/src/shop', prUrl: 'https://github.com/o/r/pull/1', plan: [{ title: 'Main fix', utilitySteps: [1, 2] }], currentStep: 1 };
     assert.deepEqual(parseReviewFile(JSON.stringify(valid)), valid);
 
@@ -334,4 +335,42 @@ test('installed runtime and node versions', () => {
 
 test('uncommitted paths from git status, renames report the new path', () => {
     assert.deepEqual(parsePorcelainPaths(' M src/a b.cs\0R  new/x.ts\0old/x.ts\0?? docs/n.md\0'), ['src/a b.cs', 'new/x.ts', 'docs/n.md']);
+});
+
+function existingReview(overrides: Partial<ExistingReview> = {}): ExistingReview {
+    return {
+        id: 'ado-Shop-shop-123',
+        folder: 'C:/src/shop/.git/immersive-review/ado-Shop-shop-123',
+        createdAt: '2026-12-08T07:00:00Z',
+        folderCreatedAt: '2026-12-08T07:00:00Z',
+        lastChangedAt: '2026-12-08T09:30:00Z',
+        reviewedHead: 'aaaaaaaa1111',
+        currentHead: 'aaaaaaaa1111',
+        stepTitles: ['Refunds', 'Small fixes'],
+        currentStep: 2,
+        threads: [],
+        shownInView: false,
+        ...overrides,
+    };
+}
+
+test('an existing review reports its age, progress and that it reviewed the current head', () => {
+    const text = describeExistingReview(existingReview(), fixedNow());
+    assert.match(text, /Created: 2026-12-08 07:00 UTC \(3 h ago\)/);
+    assert.match(text, /Last change: 2026-12-08 09:30 UTC \(30 min ago\)/);
+    assert.match(text, /Freshness: up to date/);
+    assert.match(text, /Progress: step 2 of 2 \(Small fixes\)/);
+    assert.match(text, /existing "continue" or "new"/);
+});
+
+test('an existing review behind the head says how far, or that its head left the history', () => {
+    const behind = describeExistingReview(existingReview({ currentHead: 'bbbbbbbb2222', commitsSince: 3 }), fixedNow());
+    assert.match(behind, /Freshness: outdated, the head moved 3 commit\(s\) past the reviewed aaaaaaaa to bbbbbbbb/);
+    const rewritten = describeExistingReview(existingReview({ currentHead: 'bbbbbbbb2222' }), fixedNow());
+    assert.match(rewritten, /not in the history of the current head bbbbbbbb/);
+});
+
+test('a review without a recorded creation time reports the folder time as approximate', () => {
+    const text = describeExistingReview(existingReview({ createdAt: undefined, folderCreatedAt: '2026-12-05T10:00:00Z' }), fixedNow());
+    assert.match(text, /Created: about 2026-12-05 10:00 UTC \(3 days ago\) \(folder creation time/);
 });

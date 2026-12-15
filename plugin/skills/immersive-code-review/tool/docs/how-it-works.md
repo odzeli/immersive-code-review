@@ -59,14 +59,14 @@ A large step reads top to bottom, from suppliers to consumers:
 
 Each file in a layer has `dependsOn`: which files it depends on and through which symbols.
 
-Example (Angular, 20 files in one step, tests excluded):
+Example (an Angular checkout feature in one step, tests excluded):
 
 ```
-Layer 0: app-paths.ts, shared/order-address.ts, models/order-ref.ts, order-route.ts …
-Layer 1: shop.service.ts (uses orderAddress), order-link.pipe.ts, markdown-parser.ts …
-Layer 2: order-ref.resolver.ts, content-view.component.ts, table-of-content-sync.service.ts
-Layer 3: order.base.ts, edit-order.base.component.ts, main-view.component.ts
-Layer 4: managed-order.component.ts, order.component.ts
+Layer 0: models/cart-item.ts, models/discount.ts, shared/price-format.ts, checkout-paths.ts …
+Layer 1: cart.service.ts (uses CartItem), discount.pipe.ts, price-summary.ts …
+Layer 2: checkout.resolver.ts, cart-view.component.ts, delivery-slots.service.ts
+Layer 3: checkout-step.base.ts, shipping-form.component.ts, payment-form.component.ts
+Layer 4: checkout.component.ts, order-confirmation.component.ts
 Layer 5: app.routes.ts, where everything is wired up
 ```
 

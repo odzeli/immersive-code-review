@@ -57,7 +57,7 @@
       "scm": [
         {
           "id": "immersiveReview.steps",
-          "name": "PR Review"
+          "name": "Immersive Code Review"
         }
       ]
     },
@@ -316,13 +316,46 @@
     },
     "languageModelTools": [
       {
+        "name": "review_find",
+        "displayName": "Find existing immersive review",
+        "toolReferenceName": "reviewFind",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(search)",
+        "userDescription": "Check whether a review of this PR or branch already exists.",
+        "modelDescription": "Before review_start, check whether a review of this pull request (or, without one, this branch) already exists. Returns 'No review exists' or the existing review's facts: folder, when it was created and last changed, the head it reviewed compared with the given head (up to date, or how many commits behind), the presented steps and current step, and its comments. When one exists, show these facts to the user and ask whether to continue it or start a new one, then call review_start with existing 'continue' or 'new'.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "Absolute path of the clone or worktree."
+            },
+            "prUrl": {
+              "type": "string",
+              "description": "Azure DevOps or GitHub pull request URL. Omit when no pull request exists yet."
+            },
+            "branch": {
+              "type": "string",
+              "description": "Without a pull request: the --head value given to the utility."
+            },
+            "head": {
+              "type": "string",
+              "description": "The head commit about to be reviewed, to tell how current the existing review is."
+            }
+          },
+          "required": [
+            "repo"
+          ]
+        }
+      },
+      {
         "name": "review_start",
         "displayName": "Start immersive review",
         "toolReferenceName": "reviewStart",
         "canBeReferencedInPrompt": true,
         "icon": "$(git-pull-request)",
-        "userDescription": "Load cluster-changes steps into the PR Review view.",
-        "modelDescription": "Start (or restart) an immersive review. Pass the clone, the cluster-changes JSON written with --output, the presented-step plan and, when a pull request exists, its URL. The extension checks that .NET 10+ (and Node.js 18+ for TypeScript changes) are installed, writes the review files to <git dir>/immersive-review/<id>/ (review.json, cluster-changes.json, comments.json), lists the steps and changed files in the PR Review view and opens real diffs: the merge-base version on the left, the working file on the right. Call it again after the PR branch moved and cluster-changes was rerun: local threads move to the new head lines.",
+        "userDescription": "Load cluster-changes steps into the Immersive Code Review view.",
+        "modelDescription": "Start an immersive review. Pass the clone, the cluster-changes JSON written with --output, the presented-step plan and, when a pull request exists, its URL. When a review of this pull request or branch already exists (see review_find), pass existing: 'continue' keeps its comments, plan and current step and moves local threads to the new head lines; 'new' archives it to <git dir>/immersive-review-archive/ and starts from scratch. Without existing, an existing review makes the call fail. The extension checks that .NET 10+ (and Node.js 18+ for TypeScript changes) are installed, writes the review files to <git dir>/immersive-review/<id>/ (review.json, cluster-changes.json, comments.json), lists the steps and changed files in the Immersive Code Review view and opens real diffs: the merge-base version on the left, the working file on the right.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -337,6 +370,14 @@
             "prUrl": {
               "type": "string",
               "description": "Azure DevOps or GitHub pull request URL. Omit when no pull request exists yet."
+            },
+            "existing": {
+              "type": "string",
+              "enum": [
+                "continue",
+                "new"
+              ],
+              "description": "The user's choice when a review of this pull request or branch already exists. Omit when review_find found none."
             },
             "plan": {
               "type": "array",
@@ -376,7 +417,7 @@
         "canBeReferencedInPrompt": true,
         "icon": "$(diff-multiple)",
         "userDescription": "Open the diff of a review step.",
-        "modelDescription": "Make a presented step current in the PR Review view and open the diff of its files. Explanation comments of other steps collapse. Call it when you present step N, before writing its comments.",
+        "modelDescription": "Make a presented step current in the Immersive Code Review view and open the diff of its files. Explanation comments of other steps collapse. Call it when you present step N, before writing its comments.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -597,7 +638,7 @@
           {
             "id": "stepsView",
             "title": "Find the steps and open diffs",
-            "description": "PR Review in the Source Control side bar lists the steps and their files. A click opens the diff of the whole file.\n[Show PR Review](command:immersiveReview.steps.focus)",
+            "description": "Immersive Code Review in the Source Control side bar lists the steps and their files. A click opens the diff of the whole file.\n[Show Immersive Code Review](command:immersiveReview.steps.focus)",
             "media": {
               "markdown": "media/walkthrough/steps-view.md"
             },
@@ -616,7 +657,7 @@
           {
             "id": "nextStep",
             "title": "Go to the next step",
-            "description": "Say \"next\" in chat, or press the arrow in the PR Review title bar.\n[Ask for the Next Step](command:immersiveReview.askNextStep)",
+            "description": "Say \"next\" in chat, or press the arrow in the Immersive Code Review title bar.\n[Ask for the Next Step](command:immersiveReview.askNextStep)",
             "media": {
               "markdown": "media/walkthrough/next-step.md"
             },

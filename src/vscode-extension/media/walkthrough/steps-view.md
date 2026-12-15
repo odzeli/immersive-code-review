@@ -1,6 +1,6 @@
-# The PR Review view
+# The Immersive Code Review view
 
-**PR Review** sits in the **Source Control** side bar:
+**Immersive Code Review** sits in the **Source Control** side bar:
 
 ```
 PR 123 · shop                     af109a6…c41d2e0

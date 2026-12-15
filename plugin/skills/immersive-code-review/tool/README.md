@@ -53,7 +53,7 @@ One install brings everything: the extension contributes the `immersive-code-rev
 (`contributes.chatSkills`), and the skill's `tool/` folder with the `cluster-changes` binaries and the TypeScript
 analyzer. The agent runs the utility, plans the steps and writes the explanations; the extension shows them.
 
-- **PR Review** in the Source Control side bar lists the review steps with their files, and **All changes**. A click
+- **Immersive Code Review** in the Source Control side bar lists the review steps with their files, and **All changes**. A click
   opens the diff of the whole file: the merge-base version on the left, the working file on the right.
 - **Links in chat open the diff.** A changed file opened as a plain tab (a `File.cs:42` link in the agent's answer)
   is replaced by the review diff at that line.
