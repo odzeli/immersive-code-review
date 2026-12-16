@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parse as parseJsonc } from 'jsonc-parser';
 import { formatAgentMessage } from '../core/agentMessage';
 import { dotnetRuntimeMajor, nodeMajor } from '../core/environment';
 import { ExistingReview, describeExistingReview } from '../core/existingReview';
@@ -7,6 +8,7 @@ import { mapLine, parseNameStatus, parsePorcelainPaths, parseZeroContextHunks } 
 import { adoCreateThreadBody, adoThreadsToRemote, githubCreateCommentBody, githubThreadsToRemote } from '../core/prMapping';
 import { parsePullRequestUrl } from '../core/prUrl';
 import { Report, buildPresentedSteps, stepOfFile } from '../core/report';
+import { addAzureDevOpsMcp, azureDevOpsOrganization, hasAzureDevOpsMcp, installerFor, isGitHubRemote, parseRemoteUrls } from '../core/requirements';
 import { ReviewFileError, parseClusterChangesFile, parseCommentsFile, parseReviewFile, serializeFile } from '../core/reviewFiles';
 import { RemoteThread, ThreadStore } from '../core/threads';
 
@@ -331,6 +333,47 @@ test('installed runtime and node versions', () => {
     assert.equal(dotnetRuntimeMajor('Microsoft.AspNetCore.App 9.0.0 [x]'), undefined);
     assert.equal(nodeMajor('v22.23.5\n'), 22);
     assert.equal(nodeMajor('not a version'), undefined);
+});
+
+test('pull request hosts from git remotes', () => {
+    const remotes = parseRemoteUrls('origin\thttps://contoso@dev.azure.com/contoso/Shop/_git/api (fetch)\norigin\thttps://contoso@dev.azure.com/contoso/Shop/_git/api (push)\n');
+    assert.deepEqual(remotes, ['https://contoso@dev.azure.com/contoso/Shop/_git/api']);
+    assert.equal(azureDevOpsOrganization(remotes[0]), 'contoso');
+    assert.equal(azureDevOpsOrganization('git@ssh.dev.azure.com:v3/fabrikam/Shop/api'), 'fabrikam');
+    assert.equal(azureDevOpsOrganization('https://legacy.visualstudio.com/DefaultCollection/Shop/_git/api'), 'legacy');
+    assert.equal(azureDevOpsOrganization('https://tfs.contoso.local/tfs/Main/Shop/_git/api'), undefined);
+    assert.equal(isGitHubRemote('git@github.com:owner/repo.git'), true);
+    assert.equal(isGitHubRemote('https://github.com/owner/repo'), true);
+    assert.equal(isGitHubRemote('https://notgithub.com/owner/repo'), false);
+});
+
+test('an existing Azure DevOps MCP server is recognized, remote or local, in VS Code and Copilot CLI files', () => {
+    assert.equal(hasAzureDevOpsMcp('{ // mine\n "servers": { "x": { "type": "http", "url": "https://mcp.dev.azure.com/contoso" } } }'), true);
+    assert.equal(hasAzureDevOpsMcp('{ "mcpServers": { "ado": { "command": "npx", "args": ["-y", "@azure-devops/mcp@latest", "contoso"] } } }'), true);
+    assert.equal(hasAzureDevOpsMcp('{ "servers": { "docs": { "url": "https://learn.microsoft.com/api/mcp" } } }'), false);
+    assert.equal(hasAzureDevOpsMcp(''), false);
+});
+
+test('adding the Azure DevOps MCP server keeps comments and other servers', () => {
+    const vscodeFile = '{\n\t// my servers\n\t"servers": {\n\t\t"ado-remote-mcp": { "url": "https://example.com" }\n\t}\n}\n';
+    const updated = addAzureDevOpsMcp(vscodeFile, 'servers', 'contoso');
+    assert.match(updated, /\/\/ my servers/);
+    const servers = (parseJsonc(updated) as { servers: Record<string, { url: string; tools?: string[]; headers?: Record<string, string> }> }).servers;
+    assert.equal(servers['ado-remote-mcp'].url, 'https://example.com');
+    assert.equal(servers['ado-remote-mcp-2'].url, 'https://mcp.dev.azure.com/contoso');
+    assert.equal(servers['ado-remote-mcp-2'].headers?.['X-MCP-Readonly'], 'true');
+    assert.equal(servers['ado-remote-mcp-2'].tools, undefined);
+
+    const copilot = JSON.parse(addAzureDevOpsMcp('', 'mcpServers', 'contoso'));
+    assert.deepEqual(copilot.mcpServers['ado-remote-mcp'].tools, ['*']);
+    assert.throws(() => addAzureDevOpsMcp('[1, 2]', 'servers', 'contoso'), /not a valid JSON object/);
+});
+
+test('installers: winget on Windows, Homebrew on macOS, none otherwise', () => {
+    assert.deepEqual(installerFor('dotnet', 'win32', { winget: true, brew: false })?.args.slice(0, 3), ['install', '--id', 'Microsoft.DotNet.Runtime.10']);
+    assert.deepEqual(installerFor('gh', 'darwin', { winget: false, brew: true }), { command: 'brew', args: ['install', 'gh'] });
+    assert.equal(installerFor('node', 'win32', { winget: false, brew: false }), undefined);
+    assert.equal(installerFor('git', 'linux', { winget: false, brew: true }), undefined);
 });
 
 test('uncommitted paths from git status, renames report the new path', () => {

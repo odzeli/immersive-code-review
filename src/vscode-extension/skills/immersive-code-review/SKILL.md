@@ -62,7 +62,7 @@ dotnet "<skill base dir>/tool/cluster-changes/ClusterChanges.dll" --repo <clone>
 
 - `--output` goes to a scratch folder outside the clone (the session files folder when the host has one); `review_start` copies it into the review folder. Progress goes to stderr; keep it for the failure report.
 - `--exclude-tests` is the default; the user can turn it off.
-- Requirements: the .NET 10 runtime or newer, git; Node.js 18+ for TypeScript files. `review_start` checks them and says what to install.
+- Requirements: the .NET 10 runtime or newer, git; Node.js 18+ for TypeScript files. `review_start` checks them and says what to install; the extension's **Immersive Review: Check Requirements** command installs them, and the Azure DevOps MCP server or the GitHub CLI sign-in too. When one of them is missing, the failure report names that command.
 - A non-zero exit code or an empty `steps`: **failure report** with the command line, the exit code and the stderr tail.
 - `tool/cluster-changes/ClusterChanges.dll` missing: **failure report**; the install is broken and the extension needs reinstalling.
 

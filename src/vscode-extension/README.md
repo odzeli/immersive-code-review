@@ -10,7 +10,8 @@ where you read the result:
   changed file. A file touched by several steps appears under each of them. A click opens the diff of the whole file:
   the merge-base version on the left, the working file on the right.
 - **Links in chat open the diff.** When the agent links `OrderService.cs:169`, the file opens as the review diff at
-  that line, and **Immersive Code Review** selects the file under its step. **Open File Without Diff** opens the plain file.
+  that line, and **Immersive Code Review** selects the file under its step. The first link of a review also opens
+  **Immersive Code Review** in the side bar, so the step list sits next to the diff. **Open File Without Diff** opens the plain file.
 - **Comments live in the diff.** The agent's explanations of the current step are expanded; other steps are folded.
 - **Every comment you write goes to the agent.** A comment without a prefix is a local discussion: the agent answers
   in chat and in the thread. A comment that starts with `PR:` is for the pull request: the agent polishes it and the
@@ -27,6 +28,7 @@ Start a review in the Chat view in agent mode: *"walk me through &lt;PR link&gt;
 
 1. **Check the tools:** git, the .NET 10 runtime, Node.js 18+ (TypeScript changes only), GitHub Copilot Chat in
    **agent** mode; for a pull request, the Azure DevOps MCP server or the GitHub CLI (see [Requirements](#requirements)).
+   On startup the extension offers to install what is missing.
 2. **Start:** open the clone, then in the chat ask *"walk me through this PR &lt;link&gt; step by step"*, or name a
    branch and its target: *"walk me through feature/refunds against main"*.
 3. **Read:** **Immersive Code Review** in the Source Control side bar lists the steps; click a file for its diff.
@@ -71,6 +73,20 @@ run **Copy Pending Comments for Agent** and paste.
 - Azure DevOps thread sync: Microsoft sign-in in VS Code, or a personal access token with *Code (read & write)* set with
   **Immersive Review: Set Azure DevOps Personal Access Token**.
 - GitHub thread sync: GitHub sign-in in VS Code.
+
+On startup the extension checks what the workspace needs: git and .NET always, Node.js when it has a `tsconfig.json`,
+the Azure DevOps MCP server when a git remote is on `dev.azure.com` or `*.visualstudio.com`, a signed-in GitHub CLI
+when a remote is on `github.com`. When something is missing it asks, lists what it would do, and after you agree:
+
+- installs git, .NET, Node.js and the GitHub CLI with winget (Windows) or Homebrew (macOS), otherwise opens the
+  download page; then runs `gh auth login` in a terminal when the GitHub CLI is not signed in;
+- adds the [remote Azure DevOps MCP server](https://learn.microsoft.com/azure/devops/mcp-server/remote-mcp-server)
+  for the remote's organization (`https://mcp.dev.azure.com/<organization>`, read-only `repos` tools, no Node.js
+  needed) to the VS Code profile's `mcp.json` and, when `~/.copilot` exists, to `~/.copilot/mcp-config.json`.
+  An existing Azure DevOps MCP server (remote or `@azure-devops/mcp`) is kept.
+
+**Don't Ask Again** turns the startup prompt off; **Immersive Review: Check Requirements** checks and installs any
+time. A running agent may need a restart to see a newly installed tool or MCP server.
 
 ## Settings
 

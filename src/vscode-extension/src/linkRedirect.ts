@@ -2,7 +2,8 @@
  * Decision rationale: Links to changed files open the review diff
  *
  * What: When a changed file of the active review opens in a new plain editor tab (a file:line link in the
- * agent's chat answer, Quick Open, go to definition), the tab is replaced by the review diff at the same line.
+ * agent's chat answer, Quick Open, go to definition), the tab is replaced by the review diff at the same line,
+ * and the owner is told which file was redirected (the first one of a review also opens the Immersive Code Review view).
  *
  * Why: The agent can only write ordinary file links in chat; command links in agent answers are not executed.
  * Intercepting the opened tab keeps the agent unaware of the extension while the user always lands in the diff.
@@ -26,7 +27,11 @@ export class LinkRedirect implements vscode.Disposable {
     private readonly bypass = new Set<string>();
     private readonly inFlight = new Set<string>();
 
-    constructor(private readonly reviews: ReviewManager, private readonly diffs: DiffOpener) {
+    constructor(
+        private readonly reviews: ReviewManager,
+        private readonly diffs: DiffOpener,
+        private readonly onRedirected: (path: string) => unknown = () => undefined,
+    ) {
         this.disposables.push(vscode.window.tabGroups.onDidChangeTabs(e => {
             for (const tab of e.opened) {
                 void this.onOpened(tab);
@@ -71,6 +76,7 @@ export class LinkRedirect implements vscode.Disposable {
             if (stale) {
                 await vscode.window.tabGroups.close(stale, true);
             }
+            await this.onRedirected(location.path);
         } finally {
             this.inFlight.delete(key);
         }

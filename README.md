@@ -41,6 +41,11 @@ skill's `tool/` folder holds the `cluster-changes` binaries, the TypeScript anal
 - for syncing PR threads, a Microsoft (Azure DevOps) or GitHub account signed in to VS Code, or an Azure DevOps
   personal access token set with **Immersive Review: Set Azure DevOps Personal Access Token**.
 
+On startup the extension checks what the workspace needs (git and .NET always, Node.js for a TypeScript workspace, the
+Azure DevOps MCP server or a signed-in GitHub CLI depending on the git remotes) and, after the user agrees, installs
+what is missing; **Immersive Review: Check Requirements** runs the same check any time. See the
+[extension README](src/vscode-extension/README.md#requirements).
+
 The Chat view in agent mode is where the tools are known to reach the agent; the manifest also opts in to the Agents
 window (`capabilities.agentsWindow`). The skill works only through the extension's `review_*` tools: when they do not
 reach the agent, it stops with a failure report instead of writing the review files itself.

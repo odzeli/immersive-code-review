@@ -15,10 +15,13 @@
  * Following the editor: a row of the file that is already selected stays (the user clicked it under a step); else
  * the current step's row, the first step's row, or the row under "All changes". The tree is revealed only while it
  * is visible, because TreeView.reveal opens a hidden view and would switch the side bar away from the Explorer.
+ * The one exception is the first file a chat link opens in a review: then the view is opened on purpose, once per
+ * review and window, so the user finds the step list next to the diff; later links leave the side bar alone.
  *
  * Consequences:
  *   - Warnings (clone not at head, PR moved, comments waiting for the agent) appear as header rows, not as notifications.
  *   - A collapsed step expands when the tree follows a file in it; keyboard focus stays in the editor.
+ *   - Closing the view after the first link keeps it closed for the rest of the review in this window.
  */
 
 import * as path from 'path';
@@ -50,6 +53,8 @@ export class StepsView implements vscode.Disposable {
     private readonly view: vscode.TreeView<Node>;
     private readonly disposables: vscode.Disposable[] = [];
     private timer: NodeJS.Timeout | undefined;
+    /** The review whose first chat link already opened this view. */
+    private shownForReview: string | undefined;
 
     constructor(private readonly reviews: ReviewManager) {
         this.provider = new StepsTreeProvider(reviews);
@@ -69,6 +74,19 @@ export class StepsView implements vscode.Disposable {
     dispose(): void {
         clearTimeout(this.timer);
         this.disposables.forEach(d => d.dispose());
+    }
+
+    /** Opens the view at a file the first time a link opens a file of the active review. */
+    async showOnFirstLink(filePath: string): Promise<void> {
+        const review = this.reviews.active;
+        if (!review || this.shownForReview === review.id) {
+            return;
+        }
+        this.shownForReview = review.id;
+        const node = this.provider.nodeOf(filePath);
+        if (!this.view.visible && node) {
+            await Promise.resolve(this.view.reveal(node, { select: true, focus: false })).catch(() => undefined);
+        }
     }
 
     // Debounced: one diff opening fires several tab and editor events, and a redirected link replaces its tab.

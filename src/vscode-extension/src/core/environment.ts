@@ -12,6 +12,7 @@
  *
  * Consequences:
  *   - Only the default PATH is checked; a node passed to the utility with --node is not seen.
+ *   - The messages point to "Immersive Review: Check Requirements", which installs the missing runtime.
  */
 
 import { execFile } from 'child_process';
@@ -51,10 +52,16 @@ export async function checkTools(run: (command: string, args: string[]) => Promi
             ? `Node.js is not installed or "node" is not on PATH. The TypeScript analyzer needs Node.js ${requiredNodeMajor} or newer: https://nodejs.org`
             : `The TypeScript analyzer needs Node.js ${requiredNodeMajor} or newer; found ${node!.trim()}: https://nodejs.org`;
     }
+    for (const key of ['dotnet', 'node'] as const) {
+        if (result[key]) {
+            result[key] += ` "Immersive Review: Check Requirements" installs it.`;
+        }
+    }
     return result;
 }
 
-function runQuiet(command: string, args: string[]): Promise<string | undefined> {
+/** stdout of a command, or undefined when it cannot start or exits with an error. */
+export function runQuiet(command: string, args: string[]): Promise<string | undefined> {
     return new Promise(resolve => {
         execFile(command, args, { windowsHide: true, timeout: 15000 }, (error, stdout) => resolve(error ? undefined : stdout));
     });

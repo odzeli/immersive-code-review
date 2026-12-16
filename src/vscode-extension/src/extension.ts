@@ -2,12 +2,14 @@
  * Decision rationale: Extension entry point
  *
  * What: Creates the review services, registers the tree, comments, link redirect, agent tools, commands,
- * the status bar entry and the periodic pull request sync.
+ * the status bar entry, the periodic pull request sync and the requirements check.
  *
  * Why: The parts depend on one ReviewManager and must be created in order and disposed together.
  *
  * Decision: Activation on startup finished, because the agent tools must exist before the agent's first
  * call and a review restored from the previous session must show its comments without user action.
+ * The requirements check runs after activation without blocking it, so a missing runtime or MCP server is
+ * offered for installation before the first review rather than failing in the middle of one.
  *
  * Consequences:
  *   - Periodic sync runs only while a review with a pull request is active; failures are shown in the status bar tooltip, not as pop-ups.
@@ -21,6 +23,7 @@ import { CommitContentProvider, DiffOpener, DiffTarget } from './diffs';
 import { LinkRedirect } from './linkRedirect';
 import { azureDevOpsPatSecret } from './pr/azureDevOps';
 import { ReviewManager, errorMessage } from './review';
+import { Requirements } from './requirements';
 import { StepsView } from './stepsView';
 import { registerTools } from './tools';
 import { baseScheme } from './uris';
@@ -29,14 +32,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const reviews = new ReviewManager(context);
     const diffs = new DiffOpener(reviews);
     const comments = new ReviewComments(reviews);
-    const links = new LinkRedirect(reviews, diffs);
-    const agent = new AgentBridge(reviews);
     const tree = new StepsView(reviews);
+    const links = new LinkRedirect(reviews, diffs, path => tree.showOnFirstLink(path));
+    const agent = new AgentBridge(reviews);
+    const requirements = new Requirements(context);
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     const sync = new PullRequestSync(reviews, status);
 
     context.subscriptions.push(
-        reviews, comments, links, agent, tree, status, sync,
+        reviews, comments, links, agent, tree, requirements, status, sync,
         vscode.workspace.registerTextDocumentContentProvider(baseScheme, new CommitContentProvider()),
         ...registerTools(reviews, diffs),
 
@@ -110,6 +114,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             }
         }),
         command('immersiveReview.endReview', () => reviews.end()),
+        command('immersiveReview.checkRequirements', () => requirements.check()),
         reviews.onDidChange(() => updateStatus(reviews, status)),
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration('immersiveReview.prSyncIntervalMinutes')) {
@@ -121,6 +126,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await reviews.restore();
     updateStatus(reviews, status);
     sync.schedule();
+    void requirements.checkOnStartup().catch(() => undefined);
 }
 
 export function deactivate(): void {}
