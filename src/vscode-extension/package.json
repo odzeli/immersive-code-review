@@ -2,7 +2,7 @@
   "name": "immersive-code-review",
   "displayName": "Immersive Code Review",
   "description": "Review a branch or pull request in real diffs: review steps from cluster-changes, agent comments in the diff, and comment sync with Azure DevOps and GitHub pull requests.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "odzeli",
   "icon": "media/icon.png",
   "license": "MIT",
@@ -687,8 +687,8 @@
     ]
   },
   "scripts": {
-    "build": "tsc --noEmit -p . && esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning",
-    "watch": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --outfile=dist/extension.js --watch",
+    "build": "tsc --noEmit -p . && esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --main-fields=module,main --external:vscode --outfile=dist/extension.js --log-level=warning",
+    "watch": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --main-fields=module,main --external:vscode --outfile=dist/extension.js --watch",
     "typecheck": "tsc --noEmit -p .",
     "test": "tsc -p tsconfig.test.json && node --test \"out-test/src/test/**/*.test.js\"",
     "check-skill": "node scripts/check-skill.js",
